@@ -78,3 +78,34 @@ def test_app_survives_real_weather_with_no_good_windows():
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
     assert next(m for m in at.metric if m.label == "Zaplanowane naprawy").value == "0"
+
+
+def test_mentor_tab_before_and_after_simulation():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    assert not at.exception
+    assert any("Najpierw uruchom" in i.value for i in at.info)
+
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert not at.exception
+    assert any("Niezaplanowane:" in m.value for m in at.markdown)
+
+    for key in ("loose_hs", "strict_hs", "loose_wind", "extra_vessel"):
+        next(s for s in at.selectbox if s.key == "mentor_exp").set_value(key)
+        next(r for r in at.radio if r.key == "mentor_guess").set_value("Wzrośnie")
+        next(b for b in at.button if b.key == "mentor_check").click().run(timeout=60)
+        assert not at.exception
+        assert at.session_state["mentor_result"][0] == key
+
+
+def test_mentor_with_no_unplanned_faults_shows_success():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    next(s for s in at.slider if s.label == "Liczba usterek").set_value(10)
+    next(s for s in at.slider if s.label == "Próg Hs [m]").set_value(3.0)
+    next(s for s in at.slider if s.label == "Próg wiatru [m/s]").set_value(20.0)
+    at.run(timeout=30)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert not at.exception
+    assert next(m for m in at.metric if m.label == "Niezaplanowane").value == "0"
+    assert any("Wszystkie usterki zostały zaplanowane" in x.value for x in at.success)

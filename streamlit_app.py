@@ -9,6 +9,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, total_lost_energy_mwh
+from planner.mentor import EXPERIMENTS, diagnose_unplanned, run_experiment, summarize_reasons
 from planner.weather import available_scenarios, load_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
@@ -276,17 +277,20 @@ with col3:
 
 
 
-def make_windows(horizon_days: int, seed: int = 42):
+def make_windows(horizon_days: int, seed: int = 42, choice=None, hs=None, wind=None):
     """Okna pogodowe: syntetyczne albo z realnych danych wybranego miesiąca."""
-    if weather_choice.startswith("Rzeczywista: "):
-        start_h = _scenarios[weather_choice.removeprefix("Rzeczywista: ")]
-        return windows_from_weather(_weather_df, start_h, horizon_days, hs_thr, wind_thr)
+    choice = weather_choice if choice is None else choice
+    hs = hs_thr if hs is None else hs
+    wind = wind_thr if wind is None else wind
+    if choice.startswith("Rzeczywista: "):
+        start_h = _scenarios[choice.removeprefix("Rzeczywista: ")]
+        return windows_from_weather(_weather_df, start_h, horizon_days, hs, wind)
     return gen_windows(horizon_days=horizon_days, seed=seed)
 
 
 st.markdown("---")
 
-tab1, tab2 = st.tabs(["Symulacja jednorazowa", "Symulacja wielodniowa"])
+tab1, tab2, tab3 = st.tabs(["Symulacja jednorazowa", "Symulacja wielodniowa", "🎓 Mentor"])
 
 with tab1:
     # --- Symulacja ---
@@ -307,6 +311,11 @@ with tab1:
             )
             df = pd.DataFrame(schedule)
         st.session_state.sim_data = (faults, windows, vessels, df, tot_cost)
+        st.session_state.sim_params = {
+            "hs_thr": hs_thr, "wind_thr": wind_thr, "workday_h": 8 if workday_8h else 24,
+            "weather": weather_choice,
+        }
+        st.session_state.mentor_result = None
 
     # If simulation already stored in session state, use it so animation survives reruns
     if st.session_state.sim_data is not None:
@@ -803,3 +812,91 @@ with tab2:
             "Ustaw parametry powyżej i kliknij „Uruchom symulację wielodniową”, "
             "aby zobaczyć jak backlog usterek zmienia się w czasie."
         )
+
+with tab3:
+    st.subheader("🎓 Mentor – ucz się na własnej symulacji")
+    if st.session_state.sim_data is None:
+        st.info("Najpierw uruchom „Start symulacji”. Mentor wyjaśni jej wynik i pozwoli sprawdzić, co by się zmieniło przy innych ustawieniach.")
+    else:
+        m_faults, m_windows, m_vessels, m_df, m_cost = st.session_state.sim_data
+        p = st.session_state.sim_params
+        st.caption(
+            f"Analiza dotyczy ostatniej symulacji: Hs ≤ {p['hs_thr']:g} m, wiatr ≤ {p['wind_thr']:g} m/s, "
+            f"pogoda: {p['weather']}, flota: {len(m_vessels)} statków."
+        )
+
+        st.markdown("### 1. Dlaczego niektóre naprawy się nie udały?")
+        faults_by_id = {f.fault_id: f for f in m_faults}
+        unplanned_ids = m_df.loc[m_df["start"].isna(), "fault_id"].tolist()
+        if not unplanned_ids:
+            st.success("Wszystkie usterki zostały zaplanowane. Spróbuj trudniejszych warunków: mniej statków, niższe progi albo zimowy miesiąc.")
+        else:
+            diagnoses = {
+                fid: diagnose_unplanned(faults_by_id[fid], m_windows, m_vessels, p["hs_thr"], p["wind_thr"])
+                for fid in unplanned_ids
+            }
+            counts = summarize_reasons(list(diagnoses.values()))
+            names = {
+                "NO_WINDOW": "brak okna pogodowego", "AFTER_WINDOWS": "zgłoszona po ostatnim oknie",
+                "TOO_SHORT": "okna za krótkie", "BUSY": "statki zajęte", "NO_VESSEL": "brak statków",
+            }
+            st.write(f"Niezaplanowane: **{len(unplanned_ids)}** z {len(m_faults)}. Główne przyczyny:")
+            for code, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+                st.write(f"- {names.get(code, code)}: **{n}**")
+            top = max(counts, key=counts.get)
+            sample = next(t for fid, (c, t) in diagnoses.items() if c == top)
+            st.info(f"**Wskazówka mentora.** {sample}")
+            with st.expander("Wyjaśnienie dla każdej usterki"):
+                st.dataframe(
+                    pd.DataFrame(
+                        [{"Usterka": fid, "Przyczyna": names.get(c, c), "Wyjaśnienie": t}
+                         for fid, (c, t) in diagnoses.items()]
+                    ),
+                    hide_index=True, use_container_width=True,
+                )
+
+        st.markdown("### 2. Najpierw zgadnij, potem sprawdź")
+        exp_key = st.selectbox("Wybierz zmianę", list(EXPERIMENTS), format_func=EXPERIMENTS.get, key="mentor_exp")
+        guess = st.radio(
+            "Jak zmieni się liczba zaplanowanych napraw?",
+            ["Wzrośnie", "Nie zmieni się", "Spadnie"], horizontal=True, key="mentor_guess",
+        )
+        if st.button("Sprawdź moją odpowiedź", key="mentor_check"):
+            st.session_state.mentor_result = (
+                exp_key, guess,
+                run_experiment(
+                    exp_key, m_faults,
+                    lambda hs, wd: make_windows(14, choice=p["weather"], hs=hs, wind=wd),
+                    m_vessels, p["hs_thr"], p["wind_thr"], p["workday_h"], 14 * 24,
+                ),
+            )
+        res = st.session_state.get("mentor_result")
+        if res is not None:
+            r_key, r_guess, r = res
+            b, a = r["before"], r["after"]
+            delta = a["planned"] - b["planned"]
+            truth = "Wzrośnie" if delta > 0 else "Spadnie" if delta < 0 else "Nie zmieni się"
+            (st.success if r_guess == truth else st.warning)(
+                f"{'Dobrze!' if r_guess == truth else 'Nie tym razem.'} Twoja odpowiedź: {r_guess}. "
+                f"Wynik: {truth.lower()} ({b['planned']} → {a['planned']} napraw)."
+            )
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Zaplanowane naprawy", a["planned"], delta)
+            c2.metric("Koszt [PLN]", f"{a['cost']:,.0f}", f"{a['cost'] - b['cost']:,.0f}", delta_color="inverse")
+            c3.metric("Utracona energia [MWh]", f"{a['lost_mwh']:,.0f}", f"{a['lost_mwh'] - b['lost_mwh']:,.0f}", delta_color="inverse")
+            if r_key == "extra_vessel":
+                st.caption("Dodatkowy statek zwiększa koszt dzienny floty, ale skraca przestoje turbin. Porównaj, czy zysk z energii pokrywa wydatek.")
+            elif r_key == "strict_hs":
+                st.caption("Ostrzejszy próg to większe bezpieczeństwo załóg, ale mniej godzin na pracę. Zwykle płaci się za to większymi stratami energii.")
+            else:
+                st.caption("Łagodniejszy próg daje więcej okien pracy, ale zwiększa ryzyko dla załóg. W prawdziwej eksploatacji progi wynikają z przepisów BHP, więc nie można ich obniżać dla wyniku.")
+
+        with st.expander("📖 Słowniczek"):
+            st.markdown(
+                "- **Hs** – znacząca wysokość fali; powyżej progu statek nie może bezpiecznie przekazać załogi na turbinę.\n"
+                "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
+                "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
+                "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
+                "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc × współczynnik 0,45 × godziny).\n"
+                "- **Heurystyka zachłanna** – plan budowany krok po kroku (najpierw ważne usterki), bez gwarancji optimum; solver MIP pokazuje, ile traci."
+            )
