@@ -332,14 +332,10 @@ def test_plan_repairs_usage_none_default_matches_no_usage_arg():
 
 
 def test_plan_repairs_carried_usage_blocks_reuse_of_reserved_hours():
-    # plan_repairs próbuje tylko jednego, ustalonego slotu na okno
-    # (start = max(window.start, fault.reported_h)) - nie przeszukuje okna w
-    # poszukiwaniu wolnego fragmentu. Żeby zaobserwować efekt przekazanego
-    # `usage`, potrzebne jest drugie okno zaczynające się już po
-    # zarezerwowanych godzinach.
+    # plan_repairs szuka pierwszej wolnej godziny w oknie, więc rezerwacja
+    # z `usage` przesuwa start za zajęte godziny (w tym samym oknie).
     vessel = Vessel(vessel_id="V01", name="Only Vessel", teams=1, speed_kn=100.0, day_cost_pln=1000.0)
     window_blocked = Window(win_id="W_BLOCKED", start=0, end=50, hs_m=0.5, wind_ms=5.0)
-    window_free = Window(win_id="W_FREE", start=10, end=50, hs_m=0.5, wind_ms=5.0)
     fault = Fault(fault_id="F001", turbine_id="T001", reported_h=0, repair_hours=4, priority=1, lat=55.0, lon=16.9)
 
     usage = {"V01": [0] * 51}
@@ -347,12 +343,11 @@ def test_plan_repairs_carried_usage_blocks_reuse_of_reserved_hours():
     for h in range(0, 10):
         usage["V01"][h] = 1
 
-    schedule, _ = plan_repairs([fault], [window_blocked, window_free], [vessel], usage=usage)
+    schedule, _ = plan_repairs([fault], [window_blocked], [vessel], usage=usage)
 
     row = schedule[0]
     assert row["start"] is not None
-    assert row["win_id"] == "W_FREE"
-    assert row["start"] >= 10, "plan_repairs powinien pominąć godziny już zarezerwowane w przekazanym `usage`"
+    assert row["start"] == 10, "plan_repairs powinien zacząć od pierwszej godziny wolnej w `usage`"
 
 
 def test_plan_repairs_carried_usage_leaves_fault_unplanned_if_only_window_is_fully_reserved():
@@ -396,3 +391,63 @@ def test_plan_repairs_assigned_rows_stay_within_their_window():
         assert w.start <= row["start"]
         assert row["end"] <= w.end
         assert not math.isnan(row["cost_pln"])
+
+
+# ------------------------------
+#   Kolejne operacje w jednym oknie
+# ------------------------------
+
+
+def _seq_fault(fid, **kw):
+    base = dict(fault_id=fid, turbine_id=fid, reported_h=0, repair_hours=4,
+                priority=1, lat=55.0, lon=16.9)
+    base.update(kw)
+    return Fault(**base)
+
+
+def _seq_vessel(vid, speed=30.0):
+    return Vessel(vessel_id=vid, name=vid, teams=1, speed_kn=speed, day_cost_pln=1000.0)
+
+
+def _rows(schedule):
+    return {r["fault_id"]: r for r in schedule}
+
+
+def test_vessel_starts_second_repair_after_returning_in_same_window():
+    sched, _ = plan_repairs(
+        [_seq_fault("A"), _seq_fault("B")], [Window("W", 0, 48, 0.5, 5.0)], [_seq_vessel("V")]
+    )
+    r = _rows(sched)
+    assert r["A"]["start"] == 0
+    assert r["B"]["start"] == r["A"]["end"]
+    assert r["B"]["end"] <= 48
+
+
+def test_free_vessel_is_preferred_over_waiting_for_busy_one():
+    sched, _ = plan_repairs(
+        [_seq_fault("A"), _seq_fault("B")], [Window("W", 0, 48, 0.5, 5.0)],
+        [_seq_vessel("V1"), _seq_vessel("V2")],
+    )
+    assert [r["start"] for r in sched] == [0, 0]
+    assert {r["vessel_id"] for r in sched} == {"V1", "V2"}
+
+
+def test_operation_fills_gap_before_existing_reservation():
+    usage = {"V": [0] * 49}
+    for h in range(20, 30):
+        usage["V"][h] = 1
+    sched, _ = plan_repairs(
+        [_seq_fault("A"), _seq_fault("B", repair_hours=13), _seq_fault("C")],
+        [Window("W", 0, 48, 0.5, 5.0)], [_seq_vessel("V")], usage=usage,
+    )
+    r = _rows(sched)
+    assert (r["A"]["start"], r["A"]["end"]) == (0, 6)
+    assert r["B"]["start"] == 30  # 15 h nie mieści się w luce 6-20
+    assert r["C"]["start"] == 6
+
+
+def test_no_second_repair_when_window_has_no_room_left():
+    sched, _ = plan_repairs(
+        [_seq_fault("A"), _seq_fault("B")], [Window("W", 0, 11, 0.5, 5.0)], [_seq_vessel("V")]
+    )
+    assert sum(r["start"] is not None for r in sched) == 1

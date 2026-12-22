@@ -93,6 +93,7 @@ class SimulationSummary:
     n_vessels: int
     weather: str
     reasons: Dict[str, int]
+    lost_pln: Optional[float] = None
 
     def to_text(self) -> str:
         reasons = ", ".join(
@@ -105,6 +106,8 @@ class SimulationSummary:
             f"nie udało się jej zaplanować (to dwie osobne grupy, razem {self.n_faults}). "
             f"Koszt: {self.cost_pln:,.0f} PLN. "
             f"Utracona energia: {self.lost_mwh:,.0f} MWh. "
+            + (f"Wartość utraconej energii: {self.lost_pln:,.0f} PLN. " if self.lost_pln is not None else "")
+            +
             f"Przyczyny, dla których {self.unplanned} usterek nie zaplanowano: {reasons}."
         )
 

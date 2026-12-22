@@ -368,3 +368,7 @@ def test_ollama_timeout_message(monkeypatch):
         raise TimeoutError()
 
     assert "Ollama nie odpowiada" in ask_ai_mentor(_summary(), "pytanie", provider="ollama", http_post=post)
+
+
+def test_summary_includes_lost_money_when_given():
+    assert "6,464,000 PLN" in _summary(lost_pln=6_464_000.0).to_text()

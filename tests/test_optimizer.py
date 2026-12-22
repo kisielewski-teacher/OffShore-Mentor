@@ -3,7 +3,16 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from planner.optimizer import solve_optimal_schedule, unassigned_weighted_count
-from planner.plan import Fault, Vessel, Window, gen_faults, gen_vessels, gen_windows, plan_repairs
+from planner.plan import (
+    Fault,
+    Vessel,
+    Window,
+    gen_faults,
+    gen_vessels,
+    gen_windows,
+    plan_repairs,
+    total_lost_energy_mwh,
+)
 from tests._helpers import assert_schedule_invariants
 
 
@@ -144,3 +153,88 @@ def test_optimal_is_never_worse_than_heuristic_on_combined_objective(n):
 
     assert obj_o <= obj_h + 1e-6
     assert unassigned_weighted_count(faults, sched_o) <= unassigned_weighted_count(faults, sched_h)
+
+
+# ------------------------------
+#   Wartość utraconej energii w celu solvera
+# ------------------------------
+
+_VESSEL_A = Vessel(vessel_id="A", name="A", teams=1, speed_kn=12.0, day_cost_pln=1_000.0)
+_VESSEL_B = Vessel(vessel_id="B", name="B", teams=1, speed_kn=12.0, day_cost_pln=1_000.0)
+
+
+def _one_fault(**kw):
+    base = dict(fault_id="F001", turbine_id="T001", reported_h=0, repair_hours=4,
+                priority=1, lat=55.0, lon=16.9, power_mw=15.0)
+    base.update(kw)
+    return Fault(**base)
+
+
+def test_energy_price_makes_solver_repair_earlier():
+    # Późne okno: tańszy statek nie istnieje, koszt ten sam - liczy się tylko przestój.
+    windows = [Window("LATE", 200, 260, 0.5, 5.0), Window("EARLY", 0, 60, 0.5, 5.0)]
+    sched, _, meta = solve_optimal_schedule(
+        [_one_fault()], windows, [_VESSEL_A], energy_price_pln_mwh=500.0, horizon_h=336,
+    )
+    assert meta["status"] == "optimal"
+    assert sched[0]["win_id"] == "EARLY"
+
+
+def test_energy_price_can_justify_more_expensive_vessel():
+    fast = Vessel(vessel_id="FAST", name="F", teams=1, speed_kn=30.0, day_cost_pln=2_000.0)
+    slow = Vessel(vessel_id="SLOW", name="S", teams=1, speed_kn=8.0, day_cost_pln=1_000.0)
+    windows = [Window("W", 0, 60, 0.5, 5.0)]
+    args = ([_one_fault()], windows, [slow, fast])
+    cheap, _, _ = solve_optimal_schedule(*args, workday_hours=24)
+    rich, _, _ = solve_optimal_schedule(
+        *args, workday_hours=24, energy_price_pln_mwh=1000.0, horizon_h=336, wind=[10.0] * 336,
+    )
+    assert cheap[0]["vessel_id"] == "SLOW"
+    assert rich[0]["vessel_id"] == "FAST"
+
+
+def test_repairing_stays_more_important_than_energy_value():
+    # Nawet gdy naprawa nic nie oszczędza (cisza), solver nadal ją planuje.
+    sched, _, _ = solve_optimal_schedule(
+        [_one_fault()], [Window("W", 0, 60, 0.5, 5.0)], [_VESSEL_A, _VESSEL_B],
+        energy_price_pln_mwh=500.0, horizon_h=336, wind=[0.0] * 336,
+    )
+    assert sched[0]["start"] is not None
+
+
+# ------------------------------
+#   Kolejne operacje w jednym oknie (solver)
+# ------------------------------
+
+
+def test_solver_plans_back_to_back_repairs_in_one_window():
+    faults = [_one_fault(), _one_fault(fault_id="F002", turbine_id="T002")]
+    windows = [Window("W", 0, 48, 0.5, 5.0)]
+    schedule, cost, meta = solve_optimal_schedule(faults, windows, [_VESSEL_A])
+    assert meta["status"] == "optimal"
+    assert_schedule_invariants(faults, windows, [_VESSEL_A], schedule, cost)
+    assert all(r["start"] is not None for r in schedule)
+
+
+@pytest.mark.parametrize("seed", [1, 42, 77])
+def test_solver_is_never_worse_than_heuristic_on_big_instance(seed):
+    faults = gen_faults(n=40, seed=seed)
+    windows = gen_windows(horizon_days=14, seed=seed)
+    vessels = gen_vessels()
+    wind = [10.0] * 336
+
+    sched_h, cost_h = plan_repairs(faults, windows, vessels)
+    sched_o, cost_o, meta = solve_optimal_schedule(
+        faults, windows, vessels, energy_price_pln_mwh=500.0, horizon_h=336, wind=wind,
+    )
+    assert_schedule_invariants(faults, windows, vessels, sched_o, cost_o)
+
+    def score(s, c):
+        return (unassigned_weighted_count(faults, s),
+                c + 500.0 * total_lost_energy_mwh(faults, s, 336, wind))
+
+    unplanned_h, money_h = score(sched_h, cost_h)
+    unplanned_o, money_o = score(sched_o, cost_o)
+    assert unplanned_o <= unplanned_h
+    if unplanned_o == unplanned_h:
+        assert money_o <= money_h * 1.0001

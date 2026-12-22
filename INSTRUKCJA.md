@@ -169,7 +169,7 @@ Po uruchomieniu aplikacji widoczne są suwaki i przełączniki konfiguracji symu
 | **Szybkość animacji [kl/s]** | Ile klatek na sekundę renderuje animacja statku (1–20) |
 | **Start symulacji** | Uruchamia planowanie i generuje wszystkie wyniki |
 
-> **Wskazówka:** Zacznij od domyślnych ustawień (30 usterek, Hs ≤ 1,5 m, wiatr ≤ 15 m/s) i kliknij **Start symulacji**.
+> **Wskazówka:** Zacznij od domyślnych ustawień (40 usterek, Hs ≤ 1,5 m, wiatr ≤ 15 m/s) i kliknij **Start symulacji**.
 
 Progi Hs i wiatru oraz przełącznik dnia pracy są współdzielone przez obie zakładki opisane niżej.
 

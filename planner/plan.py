@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import List, Tuple, Dict, Optional
+from typing import List, Tuple, Dict, Optional, Sequence
 import math
 import random
 
@@ -71,6 +71,24 @@ def transit_time_km(distance_km: float, speed_knots: float) -> float:
     return distance_km / speed_kmh
 
 
+def earliest_free_start(
+    busy: Sequence[int], earliest: int, duration: int, latest_end: int
+) -> Optional[int]:
+    """Pierwsza godzina >= `earliest`, od której statek jest wolny przez
+    `duration` godzin i kończy najpóźniej w `latest_end`; None, gdy takiej nie ma.
+    Godziny poza tablicą `busy` są wolne.
+    """
+    start = earliest
+    while start + duration <= latest_end:
+        for h in range(start + duration - 1, start - 1, -1):
+            if h < len(busy) and busy[h]:
+                start = h + 1
+                break
+        else:
+            return start
+    return None
+
+
 # ------------------------------
 #   PLANNING HEURISTIC
 # ------------------------------
@@ -117,55 +135,57 @@ def plan_repairs(
         # Odległość port -> turbina
         distance_km = haversine(port_lat, port_lon, f.lat, f.lon)
 
-        # Szukaj pierwszego okna i wolnego statku, aby zmieścić operację (tranzyt + naprawa + powrót)
+        # W pierwszym oknie, w którym któryś statek zdąży (tranzyt + naprawa + powrót),
+        # wybierz ten, który skończy najwcześniej (przy remisie pierwszy z listy).
+        # Start to pierwsza wolna godzina statku, więc w jednym oknie może on
+        # wykonać kilka operacji po kolei.
         for w in sorted(windows, key=lambda w: w.start):
             if not feasible(w, hs_thr, wind_thr):
                 continue
 
+            best = None  # (end, start, statek, transit_h)
             for v in vessels:
                 transit_h = transit_time_km(distance_km, v.speed_kn)
-                transit_h_int = math.ceil(transit_h)
-                repair_h_int = int(f.repair_hours)
-                operation_h = transit_h_int + repair_h_int + transit_h_int
-
-                start = max(w.start, f.reported_h)
-                end = start + operation_h
-                if end > w.end:
+                operation_h = 2 * math.ceil(transit_h) + int(f.repair_hours)
+                start = earliest_free_start(
+                    usage[v.vessel_id], max(w.start, f.reported_h), operation_h, w.end
+                )
+                if start is None:
                     continue
+                if best is None or start + operation_h < best[0]:
+                    best = (start + operation_h, start, v, transit_h)
+            if best is None:
+                continue
 
-                # Sprawdź zajętość statku
-                if end > len(usage[v.vessel_id]):
-                    usage[v.vessel_id].extend([0] * (end - len(usage[v.vessel_id]) + 1))
-                if all(usage[v.vessel_id][h] == 0 for h in range(start, end)):
-                    # Zajmij sloty
-                    for h in range(start, end):
-                        usage[v.vessel_id][h] = 1
+            end, start, v, transit_h = best
+            if end > len(usage[v.vessel_id]):
+                usage[v.vessel_id].extend([0] * (end - len(usage[v.vessel_id])))
+            # Zajmij sloty
+            for h in range(start, end):
+                usage[v.vessel_id][h] = 1
 
-                    # Koszt proporcjonalny do liczby dni pracy
-                    days = math.ceil(operation_h / max(workday_hours, 1))
-                    cost = days * v.day_cost_pln
-                    total_cost += cost
+            # Koszt proporcjonalny do liczby dni pracy
+            days = math.ceil((end - start) / max(workday_hours, 1))
+            cost = days * v.day_cost_pln
+            total_cost += cost
 
-                    schedule.append(
-                        {
-                            "fault_id": f.fault_id,
-                            "turbine_id": f.turbine_id,
-                            "start": start,
-                            "end": end,
-                            "vessel_id": v.vessel_id,
-                            "vessel_name": v.name,
-                            "cost_pln": cost,
-                            "priority": f.priority,
-                            "distance_km": round(distance_km, 2),
-                            "transit_h": round(transit_h, 2),
-                            "win_id": w.win_id,
-                        }
-                    )
-                    assigned = True
-                    break
-
-            if assigned:
-                break
+            schedule.append(
+                {
+                    "fault_id": f.fault_id,
+                    "turbine_id": f.turbine_id,
+                    "start": start,
+                    "end": end,
+                    "vessel_id": v.vessel_id,
+                    "vessel_name": v.name,
+                    "cost_pln": cost,
+                    "priority": f.priority,
+                    "distance_km": round(distance_km, 2),
+                    "transit_h": round(transit_h, 2),
+                    "win_id": w.win_id,
+                }
+            )
+            assigned = True
+            break
 
         if not assigned:
             schedule.append(
@@ -192,17 +212,57 @@ def plan_repairs(
 #   STRACONA ENERGIA
 # ------------------------------
 
-# Średni współczynnik wykorzystania mocy farmy offshore na Bałtyku (uproszczenie:
-# turbina nie produkuje przy pełnej mocy znamionowej przez cały przestój).
+# Średni współczynnik wykorzystania mocy farmy offshore na Bałtyku. Używany, gdy
+# nie znamy wiatru w danej godzinie (brak serii lub brak pomiaru).
 CAPACITY_FACTOR = 0.45
 
+# Uproszczona krzywa mocy turbiny [m/s na wysokości piasty].
+CUT_IN_MS = 3.0
+RATED_MS = 11.5
+CUT_OUT_MS = 25.0
+# Wiatr w danych jest z 10 m; na piaście (ok. 140 m) wieje mocniej (prawo potęgowe,
+# wykładnik 0,11 typowy dla otwartego morza).
+HUB_WIND_FACTOR = (140 / 10) ** 0.11
 
-def lost_energy_mwh(fault: Fault, row: Optional[Dict], horizon_h: int) -> float:
+# Cena energii to założenie do ćwiczeń, użytkownik może ją zmienić w aplikacji.
+DEFAULT_ENERGY_PRICE_PLN_MWH = 500.0
+
+
+def capacity_factor(wind_10m_ms: Optional[float]) -> float:
+    """Ułamek mocy znamionowej (0..1) przy danym wietrze na 10 m."""
+    v = wind_10m_ms
+    if v is None or v != v or v < 0:  # brak pomiaru, NaN albo błędna wartość
+        return CAPACITY_FACTOR
+    hub = v * HUB_WIND_FACTOR
+    if hub < CUT_IN_MS or hub > CUT_OUT_MS:
+        return 0.0
+    if hub >= RATED_MS:
+        return 1.0
+    return (hub**3 - CUT_IN_MS**3) / (RATED_MS**3 - CUT_IN_MS**3)
+
+
+def energy_mwh(
+    power_mw: float, start_h: int, end_h: int, wind: Optional[Sequence[float]] = None
+) -> float:
+    """Energia, którą turbina wyprodukowałaby w godzinach [start_h, end_h)."""
+    hours = max(0, int(end_h) - int(start_h))
+    if wind is None:
+        return power_mw * CAPACITY_FACTOR * hours
+    return power_mw * sum(
+        capacity_factor(wind[h] if 0 <= h < len(wind) else None)
+        for h in range(int(start_h), int(start_h) + hours)
+    )
+
+
+def lost_energy_mwh(
+    fault: Fault, row: Optional[Dict], horizon_h: int, wind: Optional[Sequence[float]] = None
+) -> float:
     """Energia [MWh] niewyprodukowana przez turbinę z usterką.
 
     Przestój trwa od zgłoszenia do końca naprawy (bez powrotu statku do portu).
     Dla usterki niezaplanowanej (`row` pusty lub `start is None`) liczymy do
-    końca horyzontu, więc to dolne oszacowanie straty.
+    końca horyzontu, więc to dolne oszacowanie straty. `wind` to godzinowy wiatr
+    na 10 m od godziny 0 planu; bez niego liczy się średni współczynnik.
     """
     start = None if row is None else row.get("start")
     if start is None or start != start:  # None albo NaN (po przejściu przez DataFrame)
@@ -210,14 +270,18 @@ def lost_energy_mwh(fault: Fault, row: Optional[Dict], horizon_h: int) -> float:
     else:
         return_h = (row["end"] - row["start"] - fault.repair_hours) // 2
         repaired_at = row["end"] - return_h
-    downtime_h = max(0, repaired_at - fault.reported_h)
-    return fault.power_mw * CAPACITY_FACTOR * downtime_h
+    return energy_mwh(fault.power_mw, fault.reported_h, repaired_at, wind)
 
 
-def total_lost_energy_mwh(faults: List[Fault], schedule: List[Dict], horizon_h: int) -> float:
+def total_lost_energy_mwh(
+    faults: List[Fault],
+    schedule: List[Dict],
+    horizon_h: int,
+    wind: Optional[Sequence[float]] = None,
+) -> float:
     """Suma strat energii [MWh] dla wszystkich usterek względem harmonogramu."""
     rows = {r["fault_id"]: r for r in schedule}
-    return sum(lost_energy_mwh(f, rows.get(f.fault_id), horizon_h) for f in faults)
+    return sum(lost_energy_mwh(f, rows.get(f.fault_id), horizon_h, wind) for f in faults)
 
 
 # ------------------------------
@@ -230,6 +294,9 @@ _FARM_CENTER_LAT = 55.00
 _FARM_CENTER_LON = 16.90
 _FARM_RADIUS_DEG = 0.20
 _FARM_MIN_LAT = 54.80
+
+# Moce turbin morskich spotykane na farmach [MW].
+TURBINE_POWERS_MW = (8.0, 10.0, 12.0, 15.0)
 
 
 def gen_faults(
@@ -246,6 +313,8 @@ def gen_faults(
     dotychczas (0-48h).
     """
     rng = random.Random(seed)
+    # osobny generator: losowanie mocy nie zmienia pozostałych danych usterek
+    power_rng = random.Random(f"moc-{seed}")
     max_report_h = (arrival_horizon_h - 1) if arrival_horizon_h is not None else 48
     max_report_h = max(max_report_h, 0)
     faults = []
@@ -262,6 +331,7 @@ def gen_faults(
                 priority=rng.randint(1, 3),
                 lat=round(lat, 5),
                 lon=round(lon, 5),
+                power_mw=power_rng.choice(TURBINE_POWERS_MW),
             )
         )
     return faults
@@ -295,6 +365,27 @@ def gen_windows(horizon_days: int = 14, seed: int = 42) -> List[Window]:
         win_id += 1
         h = end
     return windows
+
+
+def synthetic_wind(windows: List[Window], horizon_h: int, seed: int = 42) -> List[float]:
+    """Godzinowy wiatr 10 m [m/s] pasujący do syntetycznych okien pogodowych.
+
+    W oknie wieje tyle, ile podaje okno; poza oknami (zła pogoda) losowo
+    8-22 m/s, osobno dla każdego ciągu godzin.
+    """
+    rng = random.Random(f"wiatr-{seed}")
+    wind: List[Optional[float]] = [None] * horizon_h
+    for w in windows:
+        for h in range(max(w.start, 0), min(w.end, horizon_h)):
+            wind[h] = w.wind_ms
+    bad = None
+    for h, v in enumerate(wind):
+        if v is None:
+            bad = bad if bad is not None else round(rng.uniform(8.0, 22.0), 1)
+            wind[h] = bad
+        else:
+            bad = None
+    return wind
 
 
 def gen_vessels(seed: int = 42, count: int = 3) -> List[Vessel]:

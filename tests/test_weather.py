@@ -8,6 +8,7 @@ from planner.plan import Window, feasible, gen_faults, gen_vessels, plan_repairs
 from planner.weather import (
     available_scenarios,
     load_weather,
+    wind_from_weather,
     windows_from_weather,
 )
 from tests._helpers import assert_schedule_invariants
@@ -101,3 +102,8 @@ def test_planning_on_real_weather_keeps_invariants(month_idx):
     vessels = gen_vessels()
     schedule, total = plan_repairs(faults, windows, vessels)
     assert_schedule_invariants(faults, windows, vessels, schedule, total)
+
+
+def test_wind_from_weather_is_aligned_with_window_hours():
+    df = _df([0.5] * 30, list(range(30)))
+    assert wind_from_weather(df, 2, 1) == [float(v) for v in range(2, 26)]

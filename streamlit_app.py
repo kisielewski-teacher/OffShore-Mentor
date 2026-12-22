@@ -8,10 +8,10 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
-from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, total_lost_energy_mwh
+from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, synthetic_wind, total_lost_energy_mwh, DEFAULT_ENERGY_PRICE_PLN_MWH
 from planner.ai_mentor import SimulationSummary, ai_available, ask_ai_mentor
 from planner.mentor import EXPERIMENTS, diagnose_unplanned, run_experiment, summarize_reasons
-from planner.weather import available_scenarios, load_weather, windows_from_weather
+from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
@@ -258,7 +258,7 @@ if "sim_data" not in st.session_state:
 # --- Panel parametrów ---
 col1, col2, col3 = st.columns(3)
 with col1:
-    n_faults = st.slider("Liczba usterek", 10, 80, 30)
+    n_faults = st.slider("Liczba usterek", 10, 80, 40)
     hs_thr = st.slider("Próg Hs [m]", 0.5, 3.0, 1.5, 0.1)
 with col2:
     wind_thr = st.slider("Próg wiatru [m/s]", 5.0, 20.0, 15.0, 0.5)
@@ -274,6 +274,10 @@ with col2:
 with col3:
     hi_contrast = st.checkbox("Tryb wysoki kontrast", value=True)
     anim_speed = st.slider("Szybkość animacji [kl/s]", 1, 20, 8)
+    energy_price = st.slider(
+        "Cena energii [PLN/MWh]", 200, 1000, int(DEFAULT_ENERGY_PRICE_PLN_MWH), 10,
+        help="Założenie do ćwiczeń: po tej cenie liczona jest wartość utraconej energii.",
+    )
     run_sim = st.button("Start symulacji")
 
 
@@ -287,6 +291,14 @@ def make_windows(horizon_days: int, seed: int = 42, choice=None, hs=None, wind=N
         start_h = _scenarios[choice.removeprefix("Rzeczywista: ")]
         return windows_from_weather(_weather_df, start_h, horizon_days, hs, wind)
     return gen_windows(horizon_days=horizon_days, seed=seed)
+
+
+def make_wind(horizon_days: int, windows, seed: int = 42):
+    """Godzinowy wiatr 10 m do liczenia produkcji, zgodny z wybraną pogodą."""
+    if weather_choice.startswith("Rzeczywista: "):
+        start_h = _scenarios[weather_choice.removeprefix("Rzeczywista: ")]
+        return wind_from_weather(_weather_df, start_h, horizon_days)
+    return synthetic_wind(windows, horizon_days * 24, seed=seed)
 
 
 st.markdown("---")
@@ -315,7 +327,9 @@ with tab1:
         st.session_state.sim_params = {
             "hs_thr": hs_thr, "wind_thr": wind_thr, "workday_h": 8 if workday_8h else 24,
             "weather": weather_choice,
+            "wind_series": make_wind(14, windows),
         }
+        st.session_state.optimal_data = None
         st.session_state.mentor_result = None
         st.session_state.ai_answer = None
 
@@ -328,19 +342,28 @@ with tab1:
         st.subheader("📊 KPI – Kluczowe wskaźniki")
         planned = int(df["start"].notna().sum())
         unplanned = int(df["start"].isna().sum())
+        wind_series = st.session_state.sim_params["wind_series"]
         lost_mwh = total_lost_energy_mwh(
-            faults, df.to_dict("records"), 14 * 24
+            faults, df.to_dict("records"), 14 * 24, wind_series
         )
-        col_k1, col_k2, col_k3, col_k4 = st.columns(4)
+        lost_pln = lost_mwh * energy_price
+        col_k1, col_k2, col_k3 = st.columns(3)
+        col_k4, col_k5, col_k6 = st.columns(3)
         col_k1.metric("Zaplanowane naprawy", planned)
         col_k2.metric("Niezaplanowane", unplanned)
         col_k3.metric("Szac. koszt [PLN]", f"{tot_cost:,.0f}")
         col_k4.metric(
             "Utracona energia [MWh]",
             f"{lost_mwh:,.0f}",
-            help="Moc turbiny × współczynnik wykorzystania 0,45 × czas przestoju "
-            "od zgłoszenia do końca naprawy. Usterki niezaplanowane liczone do końca horyzontu.",
+            help="Suma po godzinach przestoju (od zgłoszenia do końca naprawy): moc turbiny "
+            "(8–15 MW) × krzywa mocy przy wietrze w tej godzinie. Usterki niezaplanowane "
+            "liczone do końca horyzontu.",
         )
+        col_k5.metric(
+            "Strata energii [PLN]", f"{lost_pln:,.0f}",
+            help="Utracona energia × cena energii z suwaka.",
+        )
+        col_k6.metric("Koszt + strata [PLN]", f"{tot_cost + lost_pln:,.0f}")
 
         st.markdown("---")
 
@@ -611,7 +634,7 @@ with tab1:
 
         # Tabela harmonogramu
         st.subheader("📋 Tabela harmonogramu")
-        st.dataframe(df)
+        st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
 
         st.markdown("---")
 
@@ -636,15 +659,23 @@ with tab1:
                     hs_thr=hs_thr,
                     wind_thr=wind_thr,
                     workday_hours=(8 if workday_8h else 24),
+                    energy_price_pln_mwh=energy_price,
+                    horizon_h=14 * 24,
+                    wind=wind_series,
                 )
-            st.session_state.optimal_data = (sched_opt, cost_opt, meta)
+            st.session_state.optimal_data = (sched_opt, cost_opt, meta, energy_price)
             logger.info(
                 "Optimal solver run: status=%s runtime_s=%.2f num_candidates=%s",
                 meta["status"], meta["runtime_s"], meta["num_candidates"],
             )
 
         if st.session_state.get("optimal_data") is not None:
-            sched_opt, cost_opt, meta = st.session_state.optimal_data
+            sched_opt, cost_opt, meta, solved_price = st.session_state.optimal_data
+            if solved_price != energy_price:
+                st.caption(
+                    f"Solver liczył przy cenie {solved_price} PLN/MWh. Kliknij ponownie, "
+                    "aby przeliczyć dla nowej ceny."
+                )
             planned_opt = sum(1 for r in sched_opt if r["start"] is not None)
             unplanned_opt = len(sched_opt) - planned_opt
 
@@ -661,6 +692,27 @@ with tab1:
                 unplanned_opt,
                 delta=unplanned_opt - unplanned,
                 delta_color="inverse",
+            )
+
+            mwh_opt = total_lost_energy_mwh(faults, sched_opt, 14 * 24, wind_series)
+            pln_opt = mwh_opt * energy_price
+            e1, e2, e3 = st.columns(3)
+            e1.metric(
+                "Utracona energia (optymalny)", f"{mwh_opt:,.0f} MWh",
+                delta=f"{mwh_opt - lost_mwh:,.0f} MWh", delta_color="inverse",
+            )
+            e2.metric(
+                "Strata energii (optymalny)", f"{pln_opt:,.0f} PLN",
+                delta=f"{pln_opt - lost_pln:,.0f} PLN", delta_color="inverse",
+            )
+            e3.metric(
+                "Koszt + strata (optymalny)", f"{cost_opt + pln_opt:,.0f} PLN",
+                delta=f"{cost_opt + pln_opt - tot_cost - lost_pln:,.0f} PLN", delta_color="inverse",
+            )
+            st.caption(
+                "Solver najpierw maksymalizuje liczbę pilnych napraw, a dopiero potem "
+                "minimalizuje koszt serwisu razem ze stratą energii. Operacje może zaczynać "
+                "co 2 godziny (lub tam, gdzie heurystyka), więc „optimum” dotyczy tej siatki."
             )
 
             status_labels = {
@@ -732,7 +784,8 @@ with tab2:
         roll_progress.empty()
         st.session_state.rolling_data = (snapshots, df_committed)
         st.session_state.rolling_mwh = total_lost_energy_mwh(
-            f2, df_committed.to_dict("records"), roll_horizon_days * 24
+            f2, df_committed.to_dict("records"), roll_horizon_days * 24,
+            make_wind(roll_horizon_days, w2),
         )
         logger.info(
             "Rolling simulation run: horizon_days=%s total_faults=%s fleet_size=%s",
@@ -750,6 +803,10 @@ with tab2:
         k3.metric("Łączny koszt [PLN]", f"{df_snap['cumulative_cost'].iloc[-1]:,.0f}")
         if st.session_state.get("rolling_mwh") is not None:
             k4.metric("Utracona energia [MWh]", f"{st.session_state.rolling_mwh:,.0f}")
+            st.metric(
+                "Wartość utraconej energii [PLN]",
+                f"{st.session_state.rolling_mwh * energy_price:,.0f}",
+            )
 
         st.markdown("---")
 
@@ -871,6 +928,7 @@ with tab3:
                     exp_key, m_faults,
                     lambda hs, wd: make_windows(14, choice=p["weather"], hs=hs, wind=wd),
                     m_vessels, p["hs_thr"], p["wind_thr"], p["workday_h"], 14 * 24,
+                    wind=p["wind_series"], energy_price=energy_price,
                 ),
             )
         res = st.session_state.get("mentor_result")
@@ -888,6 +946,11 @@ with tab3:
             c1.metric("Zaplanowane naprawy", a["planned"], delta or None)
             c2.metric("Koszt [PLN]", f"{a['cost']:,.0f}", f"{d_cost:,.0f}" if round(d_cost) else None, delta_color="inverse")
             c3.metric("Utracona energia [MWh]", f"{a['lost_mwh']:,.0f}", f"{d_mwh:,.0f}" if round(d_mwh) else None, delta_color="inverse")
+            d_pln = d_mwh * energy_price  # bieżąca cena z suwaka
+            st.write(
+                f"Koszt serwisu {d_cost:+,.0f} PLN, wartość utraconej energii {d_pln:+,.0f} PLN, "
+                f"razem **{d_cost + d_pln:+,.0f} PLN** (minus oznacza zysk)."
+            )
             if r_key == "extra_vessel":
                 st.caption("Dodatkowy statek zwiększa koszt dzienny floty, ale skraca przestoje turbin. Porównaj, czy zysk z energii pokrywa wydatek.")
             elif r_key == "strict_hs":
@@ -904,11 +967,14 @@ with tab3:
                                         placeholder="np. Dlaczego tyle napraw się nie udało?")
             if st.button("Zapytaj mentora AI", key="ai_ask"):
                 _planned = int(m_df["start"].notna().sum())
+                _lost_mwh = total_lost_energy_mwh(
+                    m_faults, m_df.to_dict("records"), 14 * 24, p["wind_series"]
+                )
                 with st.spinner("Mentor AI myśli... (lokalny model na procesorze może potrwać do 1–2 minut)"):
                     st.session_state.ai_answer = ask_ai_mentor(
                         SimulationSummary(
                             n_faults=len(m_faults), planned=_planned, unplanned=len(m_faults) - _planned,
-                            cost_pln=m_cost, lost_mwh=total_lost_energy_mwh(m_faults, m_df.to_dict("records"), 14 * 24),
+                            cost_pln=m_cost, lost_mwh=_lost_mwh, lost_pln=_lost_mwh * energy_price,
                             hs_thr=p["hs_thr"], wind_thr=p["wind_thr"], n_vessels=len(m_vessels),
                             weather=p["weather"], reasons=counts,
                         ),
@@ -923,6 +989,7 @@ with tab3:
                 "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
                 "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
                 "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
-                "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc × współczynnik 0,45 × godziny).\n"
+                "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc turbiny × krzywa mocy przy danym wietrze, godzina po godzinie).\n"
+                "- **Krzywa mocy** – turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza.\n"
                 "- **Heurystyka zachłanna** – plan budowany krok po kroku (najpierw ważne usterki), bez gwarancji optimum; solver MIP pokazuje, ile traci."
             )

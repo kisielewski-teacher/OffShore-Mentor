@@ -86,6 +86,9 @@ def test_mentor_tab_before_and_after_simulation():
     assert not at.exception
     assert any("Najpierw uruchom" in i.value for i in at.info)
 
+    # przy domyślnych 30 usterkach flota zdąża ze wszystkim; diagnoza wymaga przeciążenia
+    next(s for s in at.slider if s.label == "Liczba usterek").set_value(80)
+    at.run(timeout=30)
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
     assert any("Niezaplanowane:" in m.value for m in at.markdown)
@@ -131,3 +134,44 @@ def test_mentor_ai_section_is_safe_without_credentials(monkeypatch):
     ask[0].click().run(timeout=60)
     assert not at.exception
     assert at.session_state["ai_answer"]
+
+
+def _metric(at, label):
+    return next(m for m in at.metric if m.label == label).value
+
+
+def test_energy_price_changes_money_but_not_energy():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    mwh, pln = _metric(at, "Utracona energia [MWh]"), _metric(at, "Strata energii [PLN]")
+
+    next(s for s in at.slider if s.label == "Cena energii [PLN/MWh]").set_value(1000)
+    at.run(timeout=60)
+    assert not at.exception
+    assert _metric(at, "Utracona energia [MWh]") == mwh
+    assert _metric(at, "Strata energii [PLN]") != pln
+
+
+def test_optimal_comparison_shows_energy_and_is_cleared_by_new_simulation():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    next(s for s in at.slider if s.label == "Liczba usterek").set_value(10)
+    at.run(timeout=30)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    next(b for b in at.button if b.key == "solve_optimal_btn").click().run(timeout=90)
+    assert not at.exception
+    labels = {m.label for m in at.metric}
+    assert {"Strata energii (optymalny)", "Koszt + strata (optymalny)"} <= labels
+
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert "Strata energii (optymalny)" not in {m.label for m in at.metric}
+
+
+def test_default_scenario_has_something_to_diagnose_and_allows_solver():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    assert next(s for s in at.slider if s.label == "Liczba usterek").value == 40
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert int(_metric(at, "Niezaplanowane")) > 0
+    assert not next(b for b in at.button if b.key == "solve_optimal_btn").disabled

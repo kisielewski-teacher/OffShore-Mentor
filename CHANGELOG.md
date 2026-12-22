@@ -18,6 +18,16 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+### Model utraconej energii
+
+- Turbiny mają różną moc (8, 10, 12 lub 15 MW).
+- Produkcja zależy od wiatru w każdej godzinie przestoju (krzywa mocy), a nie od stałego współczynnika 0,45.
+- Nowy suwak ceny energii oraz wskaźniki „Strata energii” i „Koszt + strata”.
+- Solver optymalny uwzględnia wartość utraconej energii; porównanie z heurystyką pokazuje MWh i PLN.
+- Domyślna liczba usterek to 40 (było 30), żeby w domyślnym scenariuszu było co analizować.
+- Poprawka: statek może wykonać kilka napraw po kolei w jednym oknie pogodowym (wcześniej operacja zaczynała się tylko na początku okna albo w godzinie zgłoszenia).
+- Poprawka: wynik solvera z poprzedniej symulacji nie zostaje na ekranie po uruchomieniu nowej.
+
 ### Zmienione
 - Przygotowanie projektu do sprzedaży: usunięto z repozytorium archiwalne
   materiały konkursowe (`Readme/`, `Readme_texts/`, prezentację), dodano

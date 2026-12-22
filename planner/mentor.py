@@ -5,9 +5,10 @@ interfejsem. Wyjaśnienia powstają z tych samych reguł co plan (`planner.plan`
 a eksperymenty naprawdę przeliczają plan, więc odpowiedzi nie są zgadywane.
 """
 import math
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from planner.plan import (
+    DEFAULT_ENERGY_PRICE_PLN_MWH,
     Fault,
     Vessel,
     Window,
@@ -86,16 +87,18 @@ def summarize_reasons(diagnoses: List[Tuple[str, str]]) -> Dict[str, int]:
     return counts
 
 
-def _run(faults, windows, vessels, hs_thr, wind_thr, workday_hours, horizon_h) -> Dict:
+def _run(faults, windows, vessels, hs_thr, wind_thr, workday_hours, horizon_h, wind, price) -> Dict:
     schedule, cost = plan_repairs(
         faults, windows, vessels, hs_thr=hs_thr, wind_thr=wind_thr, workday_hours=workday_hours
     )
     planned = sum(1 for r in schedule if r["start"] is not None)
+    lost_mwh = total_lost_energy_mwh(faults, schedule, horizon_h, wind)
     return {
         "planned": planned,
         "unplanned": len(schedule) - planned,
         "cost": cost,
-        "lost_mwh": total_lost_energy_mwh(faults, schedule, horizon_h),
+        "lost_mwh": lost_mwh,
+        "lost_pln": lost_mwh * price,
     }
 
 
@@ -108,6 +111,9 @@ def run_experiment(
     wind_thr: float,
     workday_hours: int,
     horizon_h: int,
+    *,
+    wind: Optional[Sequence[float]] = None,
+    energy_price: float = DEFAULT_ENERGY_PRICE_PLN_MWH,
 ) -> Dict:
     """Przelicza plan przed i po zmianie jednego parametru.
 
@@ -124,6 +130,6 @@ def run_experiment(
         wind2 = wind_thr + 3.0
     elif key == "extra_vessel":
         vessels2 = gen_vessels(count=len(vessels) + 1)
-    before = _run(faults, windows_for(hs_thr, wind_thr), vessels, hs_thr, wind_thr, workday_hours, horizon_h)
-    after = _run(faults, windows_for(hs2, wind2), vessels2, hs2, wind2, workday_hours, horizon_h)
+    before = _run(faults, windows_for(hs_thr, wind_thr), vessels, hs_thr, wind_thr, workday_hours, horizon_h, wind, energy_price)
+    after = _run(faults, windows_for(hs2, wind2), vessels2, hs2, wind2, workday_hours, horizon_h, wind, energy_price)
     return {"label": label, "before": before, "after": after}

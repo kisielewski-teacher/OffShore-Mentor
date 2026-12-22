@@ -12,11 +12,20 @@ import tempfile
 import time
 import warnings
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import pulp
 
-from planner.plan import Fault, Vessel, Window, feasible, haversine, transit_time_km
+from planner.plan import (
+    Fault,
+    Vessel,
+    Window,
+    feasible,
+    haversine,
+    lost_energy_mwh,
+    plan_repairs,
+    transit_time_km,
+)
 
 # PULP_CBC_CMD is deprecated in favor of COIN_CMD + the `pulp[cbc]` extra, but
 # that extra pulls in a ~150MB separate "cbcbox" package. PULP_CBC_CMD already
@@ -32,6 +41,9 @@ logger = logging.getLogger("offshore_app")
 # Limity bezpieczne dla demo na żywo - solver MIP nie może zawiesić UI.
 SOLVER_MAX_FAULTS = 40
 SOLVER_TIME_LIMIT_S = 8.0
+# Co ile godzin solver może rozpocząć operację w oknie. 1 h daje za duży model
+# na limit czasu, 4 h gubi naprawy; starty heurystyki dochodzą osobno.
+SOLVER_START_STEP_H = 2
 
 _URGENCY_WEIGHT = {1: 3, 2: 2, 3: 1}
 
@@ -59,8 +71,9 @@ def _build_candidates(
     port_lat: float,
     port_lon: float,
     workday_hours: int,
+    step_h: int = SOLVER_START_STEP_H,
 ) -> List[Dict]:
-    """Generuje wszystkie wykonalne trójki (usterka, okno, statek).
+    """Generuje wykonalne czwórki (usterka, okno, statek, godzina startu co `step_h`).
 
     Ta sama arytmetyka co wnętrze pętli `plan_repairs` (transit/repair/cost),
     ale bez early-exit - MIP potrzebuje całego zbioru kandydatów, nie tylko
@@ -78,29 +91,26 @@ def _build_candidates(
                 repair_h_int = int(f.repair_hours)
                 operation_h = transit_h_int + repair_h_int + transit_h_int
 
-                start = max(w.start, f.reported_h)
-                end = start + operation_h
-                if end > w.end:
-                    continue
-
                 days = math.ceil(operation_h / max(workday_hours, 1))
                 cost = days * v.day_cost_pln
+                first = max(w.start, f.reported_h)
 
-                candidates.append(
-                    {
-                        "fault_id": f.fault_id,
-                        "turbine_id": f.turbine_id,
-                        "priority": f.priority,
-                        "start": start,
-                        "end": end,
-                        "vessel_id": v.vessel_id,
-                        "vessel_name": v.name,
-                        "cost_pln": cost,
-                        "distance_km": round(distance_km, 2),
-                        "transit_h": round(transit_h, 2),
-                        "win_id": w.win_id,
-                    }
-                )
+                for start in range(first, w.end - operation_h + 1, step_h):
+                    candidates.append(
+                        {
+                            "fault_id": f.fault_id,
+                            "turbine_id": f.turbine_id,
+                            "priority": f.priority,
+                            "start": start,
+                            "end": start + operation_h,
+                            "vessel_id": v.vessel_id,
+                            "vessel_name": v.name,
+                            "cost_pln": cost,
+                            "distance_km": round(distance_km, 2),
+                            "transit_h": round(transit_h, 2),
+                            "win_id": w.win_id,
+                        }
+                    )
     return candidates
 
 
@@ -114,8 +124,15 @@ def solve_optimal_schedule(
     port_lon: float = 16.860,
     workday_hours: int = 8,
     time_limit_s: float = SOLVER_TIME_LIMIT_S,
+    *,
+    energy_price_pln_mwh: float = 0.0,
+    horizon_h: Optional[int] = None,
+    wind: Optional[Sequence[float]] = None,
 ) -> Tuple[List[Dict], float, Dict]:
     """Liczy (near-)optymalny harmonogram tego samego problemu co `plan_repairs`.
+
+    Optimum dotyczy startów co `SOLVER_START_STEP_H` godzin (plus starty
+    heurystyki); wynik nigdy nie jest gorszy od heurystyki.
 
     Zwraca (schedule, total_cost, meta) - `schedule` ma identyczny format
     wierszy co `plan_repairs`, więc `viz/gantt.py::gantt_chart` i istniejące
@@ -124,6 +141,11 @@ def solve_optimal_schedule(
     `meta["status"]` to jedno z: "optimal" (dowiedzione optimum),
     "time_limit" (najlepsze znalezione w limicie czasu, optimum niedowiedzione),
     "infeasible", "no_candidates".
+
+    Cel: najpierw jak najwięcej (ważonych pilnością) napraw, a przy równym
+    zasięgu najmniejszy koszt serwisu plus wartość utraconej energii. Przy cenie
+    0 liczy się sam koszt. `horizon_h` (domyślnie koniec ostatniego okna) i
+    `wind` mają to samo znaczenie co w `lost_energy_mwh`.
     """
     t0 = time.perf_counter()
     candidates = _build_candidates(
@@ -169,7 +191,41 @@ def solve_optimal_schedule(
         }
         return schedule, 0.0, meta
 
-    big_m = sum(c["cost_pln"] for c in candidates) + 1
+    # Plan heurystyki jako dodatkowe kandydaty i zabezpieczenie po limicie czasu.
+    heuristic, _ = plan_repairs(
+        faults, windows, vessels, hs_thr=hs_thr, wind_thr=wind_thr,
+        port_lat=port_lat, port_lon=port_lon, workday_hours=workday_hours,
+    )
+    index = {(c["fault_id"], c["vessel_id"], c["start"]): i for i, c in enumerate(candidates)}
+    hint: List[int] = []
+    for row in heuristic:
+        if row["start"] is None:
+            continue
+        key = (row["fault_id"], row["vessel_id"], row["start"])
+        if key not in index:
+            index[key] = len(candidates)
+            candidates.append(dict(row))
+        hint.append(index[key])
+
+    if horizon_h is None:
+        horizon_h = max(w.end for w in windows)
+    faults_by_id = {f.fault_id: f for f in faults}
+
+    def _value(c: Dict) -> float:
+        """Koszt kandydata minus wartość energii, którą ratuje względem braku naprawy."""
+        if not energy_price_pln_mwh:
+            return c["cost_pln"]
+        f = faults_by_id[c["fault_id"]]
+        saved = lost_energy_mwh(f, None, horizon_h, wind) - lost_energy_mwh(f, c, horizon_h, wind)
+        return c["cost_pln"] - energy_price_pln_mwh * saved
+
+    values = [_value(c) for c in candidates]
+    # Jedna naprawa na usterkę, więc suma największych |wartości| po usterkach
+    # wystarcza, by jedna dodatkowa naprawa zawsze przeważyła pieniądze.
+    largest: Dict[str, float] = {}
+    for c, v in zip(candidates, values):
+        largest[c["fault_id"]] = max(largest.get(c["fault_id"], 0.0), abs(v))
+    big_m = 2 * sum(largest.values()) + 1
 
     prob = pulp.LpProblem("offshore_repair_scheduling", pulp.LpMinimize)
     x = {i: prob.add_variable(f"x_{i}", cat="Binary") for i in range(len(candidates))}
@@ -193,7 +249,7 @@ def solve_optimal_schedule(
         if len(idxs) > 1:
             prob += pulp.lpSum(x[i] for i in idxs) <= 1
 
-    cost_term = pulp.lpSum(candidates[i]["cost_pln"] * x[i] for i in range(len(candidates)))
+    cost_term = pulp.lpSum(values[i] * x[i] for i in range(len(candidates)))
     urgency_term = pulp.lpSum(
         big_m * _urgency_weight(candidates[i]["priority"]) * x[i]
         for i in range(len(candidates))
@@ -227,22 +283,6 @@ def solve_optimal_schedule(
         except Exception:
             logger.exception("Nie udało się odczytać logu solvera CBC")
 
-    lp_status = pulp.LpStatus[prob.status]
-    if lp_status in ("Infeasible", "Unbounded", "Not Solved", "Undefined"):
-        schedule = _unassigned_rows(assigned_ids=set())
-        meta = {
-            "status": "infeasible",
-            "runtime_s": time.perf_counter() - t0,
-            "objective_value": None,
-            "unassigned_weighted": unassigned_weighted_count(faults, schedule),
-            "num_candidates": len(candidates),
-            "num_faults": len(faults),
-            "num_vessels": len(vessels),
-            "time_limit_s": time_limit_s,
-            "big_m": big_m,
-        }
-        return schedule, 0.0, meta
-
     if "Stopped on time limit" in log_text:
         status = "time_limit"
     elif "Optimal solution found" in log_text:
@@ -251,7 +291,17 @@ def solve_optimal_schedule(
         # nieznana/nierozstrzygnięta treść logu - nie okłamuj jury statusem "optimal"
         status = "time_limit"
 
-    chosen = [i for i in range(len(candidates)) if pulp.value(x[i]) and pulp.value(x[i]) > 0.5]
+    # Bez rozwiązania całkowitoliczbowego wartości zmiennych nie tworzą planu.
+    solved = prob.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
+    chosen = [i for i in x if solved and (pulp.value(x[i]) or 0) > 0.5]
+
+    def _objective(idxs: List[int]) -> float:
+        return sum(
+            values[i] - big_m * _urgency_weight(candidates[i]["priority"]) for i in idxs
+        )
+
+    if not solved or _objective(hint) < _objective(chosen) - 1e-6:
+        chosen, status = hint, "time_limit"
     assigned_ids = {candidates[i]["fault_id"] for i in chosen}
 
     schedule_rows = []
@@ -268,7 +318,7 @@ def solve_optimal_schedule(
     meta = {
         "status": status,
         "runtime_s": time.perf_counter() - t0,
-        "objective_value": pulp.value(prob.objective),
+        "objective_value": _objective(chosen),
         "unassigned_weighted": unassigned_weighted_count(faults, schedule_rows),
         "num_candidates": len(candidates),
         "num_faults": len(faults),

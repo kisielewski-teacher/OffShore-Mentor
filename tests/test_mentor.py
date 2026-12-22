@@ -115,3 +115,22 @@ def test_looser_thresholds_never_reduce_planned_on_synthetic_weather(seed, hs, w
 def test_unknown_experiment_is_rejected():
     with pytest.raises(KeyError):
         run_experiment("nope", [], lambda h, w: [], [], 1.5, 15.0, 8, 336)
+
+
+def test_experiment_uses_hourly_wind_and_reports_money():
+    faults = gen_faults(n=10, seed=5)
+    res = run_experiment(
+        "extra_vessel", faults, lambda h, w: gen_windows(14, seed=5), gen_vessels(),
+        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24,
+        wind=[0.0] * (14 * 24), energy_price=500.0,
+    )
+    for side in ("before", "after"):
+        assert res[side]["lost_mwh"] == 0.0 and res[side]["lost_pln"] == 0.0
+
+
+def test_experiment_money_is_energy_times_price():
+    res = run_experiment(
+        "extra_vessel", gen_faults(n=10, seed=5), lambda h, w: gen_windows(14, seed=5), gen_vessels(),
+        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24, energy_price=400.0,
+    )
+    assert res["before"]["lost_pln"] == pytest.approx(400.0 * res["before"]["lost_mwh"])

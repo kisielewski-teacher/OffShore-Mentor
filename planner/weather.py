@@ -41,6 +41,12 @@ def available_scenarios(df: pd.DataFrame) -> Dict[str, int]:
     return out
 
 
+def wind_from_weather(df: pd.DataFrame, start_hour: int, horizon_days: int) -> List[float]:
+    """Godzinowy wiatr 10 m od `start_hour`, liczony jak czas okien (NaN = brak)."""
+    chunk = df.iloc[start_hour : start_hour + horizon_days * 24]
+    return [float(v) for v in chunk["wind_ms"]]
+
+
 def windows_from_weather(
     df: pd.DataFrame, start_hour: int, horizon_days: int, hs_thr: float, wind_thr: float
 ) -> List[Window]:
