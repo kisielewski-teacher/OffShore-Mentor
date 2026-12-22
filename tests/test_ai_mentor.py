@@ -48,8 +48,17 @@ def _resp(text="Odpowiedź", stop="end_turn", blocks=None):
 
 def test_summary_text_contains_all_key_numbers():
     t = _summary().to_text()
-    for part in ("19", "11", "1,922,000", "12,928", "1.5", "15", "BUSY: 7", "Losowa"):
+    for part in ("19", "11", "1,922,000", "12,928", "1.5", "15", "zajęte innymi naprawami: 7", "Losowa"):
         assert part in t
+
+
+def test_summary_says_planned_and_unplanned_are_separate_groups():
+    """Regresja: model mylił „zaplanowano/niezaplanowano” (np. „13 zaplanowanych, ale 17 z nich się nie powiodło”)."""
+    t = _summary(n_faults=30, planned=13, unplanned=17).to_text()
+    assert "Zgłoszono 30 usterek" in t
+    assert "zaplanowano dla 13" in t
+    assert "pozostałych 17" in t
+    assert "dwie osobne grupy, razem 30" in t
 
 
 def test_summary_without_reasons():

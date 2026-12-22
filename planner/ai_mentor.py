@@ -70,6 +70,15 @@ NO_CREDENTIALS = (
 )
 
 
+REASON_LABELS = {
+    "NO_WINDOW": "brak okna pogodowego",
+    "AFTER_WINDOWS": "zgłoszenie po ostatnim oknie pogodowym",
+    "TOO_SHORT": "okna pogodowe za krótkie na dojazd i naprawę",
+    "BUSY": "wszystkie statki zajęte innymi naprawami",
+    "NO_VESSEL": "brak statków we flocie",
+}
+
+
 @dataclass
 class SimulationSummary:
     """Zwięzłe, nieosobowe podsumowanie symulacji przekazywane modelowi."""
@@ -86,12 +95,17 @@ class SimulationSummary:
     reasons: Dict[str, int]
 
     def to_text(self) -> str:
-        reasons = ", ".join(f"{k}: {v}" for k, v in sorted(self.reasons.items())) or "brak"
+        reasons = ", ".join(
+            f"{REASON_LABELS.get(k, k)}: {v}" for k, v in sorted(self.reasons.items())
+        ) or "brak"
         return (
             f"Pogoda: {self.weather}. Progi: Hs ≤ {self.hs_thr:g} m, wiatr ≤ {self.wind_thr:g} m/s. "
-            f"Flota: {self.n_vessels} statków. Usterek: {self.n_faults}, zaplanowano {self.planned}, "
-            f"niezaplanowano {self.unplanned}. Koszt: {self.cost_pln:,.0f} PLN. "
-            f"Utracona energia: {self.lost_mwh:,.0f} MWh. Przyczyny niepowodzeń: {reasons}."
+            f"Flota: {self.n_vessels} statków. Zgłoszono {self.n_faults} usterek. "
+            f"Naprawę zaplanowano dla {self.planned} z nich, a dla pozostałych {self.unplanned} "
+            f"nie udało się jej zaplanować (to dwie osobne grupy, razem {self.n_faults}). "
+            f"Koszt: {self.cost_pln:,.0f} PLN. "
+            f"Utracona energia: {self.lost_mwh:,.0f} MWh. "
+            f"Przyczyny, dla których {self.unplanned} usterek nie zaplanowano: {reasons}."
         )
 
 
