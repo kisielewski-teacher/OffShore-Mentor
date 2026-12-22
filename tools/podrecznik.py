@@ -379,8 +379,9 @@ def story_part1():
             "Jedna stawka dobowa za każdy dzień, w którym statek pracował, bez względu na liczbę napraw. "
             "Operacja przechodząca przez północ to dwa dni.")
     s += qa("Czy załogi pracują bez przerwy?",
-            "Nie. Jeden zespół pracuje najwyżej 12 godzin w każdych kolejnych 24. Statek z dwoma zespołami może "
-            "pracować na zmiany całą dobę.")
+            "Nie. Jeden zespół pracuje najwyżej 12 godzin w każdych kolejnych 24 i ma 11 godzin nieprzerwanego "
+            "odpoczynku: przerwa krótsza się nie liczy, więc dzień pracy z przerwami trwa najwyżej 13 godzin. "
+            "Statek z dwoma zespołami może pracować na zmiany całą dobę.")
     s += qa("Czy program działa bez internetu?",
             "Tak, poza tłem mapy. Pogoda 2024 jest zapisana w programie, a lokalny mentor AI (Ollama) po "
             "pobraniu działa na komputerze.")
@@ -401,7 +402,7 @@ def story_part2(data):
                [["Baltic Hawk", "12 węzłów", "2", "45 000 PLN"], ["North Star", "10 węzłów", "1", "32 000 PLN"],
                 ["Sea Falcon", "14 węzłów", "2", "58 000 PLN"]], [0.3, 0.22, 0.2, 0.28])
     s.append(P("Węzeł to 1 mila morska na godzinę, czyli ok. 1,852 km/h. Jeden zespół pracuje najwyżej 12 h w "
-               "każdych 24 h, więc North Star nie podejmie operacji dłuższej niż 12 h.", CAPTION))
+               "każdych 24 h i odpoczywa 11 h bez przerwy, więc North Star nie podejmie operacji dłuższej niż 12 h.", CAPTION))
     s.append(P("<b>Port bazowy</b> — wszystkie statki wypływają i wracają do Ustki (54,580°N, 16,860°E). Stąd "
                "liczona jest odległość i czas dojazdu."))
 
@@ -593,7 +594,7 @@ def story_part4():
     s += bullets(f"Buduje wszystkie wykonalne operacje (usterka, okno, statek, godzina startu co {SOLVER_START_STEP_H} h) "
                  "i dodaje operacje z planu heurystyki.",
                  "Każda operacja to zmienna 0/1, a każdy dzień pracy statku to osobna zmienna z jego stawką.",
-                 "Ograniczenia: statek nie może robić dwóch rzeczy naraz, jeden zespół ma najwyżej 12 h w 24 h, "
+                 "Ograniczenia: statek nie może robić dwóch rzeczy naraz, jeden zespół ma najwyżej 12 h w 24 h i 11 h ciągłej przerwy, "
                  "usterka dostaje najwyżej jeden przydział.",
                  "Najpierw maksymalizuje liczbę napraw ważoną pilnością (priorytet 1 = 3, 2 = 2, 3 = 1), potem "
                  "minimalizuje koszt statków razem z wartością utraconej energii.",
@@ -605,7 +606,7 @@ def story_part4():
                  "Zatwierdza naprawy zaczynające się dziś; późniejsze wracają do backlogu i mogą być przeplanowane.",
                  "Zapisuje dla każdego dnia: nowe i rozwiązane usterki, backlog i koszt.")
     s += chapter("17. Uproszczenia modelu — warto je znać")
-    s += bullets("Załogi ograniczone są tylko limitem godzin; nie ma nadgodzin, urlopów ani zmian nocnych.",
+    s += bullets("Załogi ograniczone są tylko limitem godzin; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
                  "Stawka dobowa jest taka sama niezależnie od liczby przepracowanych godzin.",
                  "Cena energii jest stała i przyjęta do ćwiczeń.",
                  "Pogoda z danych to wartość modelu dla obszaru ok. 5 km, nie pomiar z boi.",

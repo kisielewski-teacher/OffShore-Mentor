@@ -14,6 +14,7 @@ from planner.plan import (
     total_lost_energy_mwh,
 )
 from tests._helpers import assert_schedule_invariants
+from tests.test_planner import assert_crew_rest
 
 
 def test_single_fault_single_window_single_vessel_is_optimal_and_matches_formula():
@@ -266,3 +267,22 @@ def test_solver_respects_single_team_rest():
     faults = [_one_fault(fault_id=f"F{i}", turbine_id=f"T{i}") for i in range(3)]
     schedule, _, _ = solve_optimal_schedule(faults, [Window("W", 0, 23, 0.5, 5.0)], [_team_vessel("S", 1, 1000.0)])
     assert sum(r["start"] is not None for r in schedule) == 2
+
+
+@pytest.mark.parametrize("second_window, planned", [((12, 18), 1), ((17, 23), 2)])
+def test_solver_keeps_eleven_hours_of_rest(second_window, planned):
+    faults = [_one_fault(), _one_fault(fault_id="F002", turbine_id="T002")]
+    windows = [Window("W1", 0, 6, 0.5, 5.0), Window("W2", *second_window, 0.5, 5.0)]
+    schedule, _, meta = solve_optimal_schedule(faults, windows, [_team_vessel("S", 1, 1000.0)])
+    assert meta["status"] == "optimal"
+    assert sum(r["start"] is not None for r in schedule) == planned
+
+
+@pytest.mark.parametrize("seed", [3, 42])
+def test_solver_plans_keep_crew_rest_on_real_data(seed):
+    vessels = gen_vessels()
+    schedule, _, _ = solve_optimal_schedule(
+        gen_faults(n=30, seed=seed), gen_windows(14, seed=seed), vessels,
+        energy_price_pln_mwh=500.0, horizon_h=336,
+    )
+    assert_crew_rest(schedule, vessels)

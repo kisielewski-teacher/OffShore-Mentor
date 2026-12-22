@@ -499,3 +499,56 @@ def test_single_team_cannot_take_operation_longer_than_shift():
         [_seq_fault("A", repair_hours=12)], [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(1)]
     )
     assert sched[0]["start"] is None
+
+
+# ------------------------------
+#   11 godzin nieprzerwanego odpoczynku (jeden zespół)
+# ------------------------------
+
+
+def _busy(*spans, size=72):
+    hours = [0] * size
+    for a, b in spans:
+        hours[a:b] = [1] * (b - a)
+    return {"V": hours}
+
+
+@pytest.mark.parametrize("busy, reported_h, expected_start", [
+    ((0, 6), 12, 17),   # po 6 h przerwy to nie odpoczynek: czekamy, aż minie 11 h
+    ((0, 6), 7, 7),     # krótka przerwa w obrębie 13-godzinnej zmiany jest dozwolona
+    ((12, 18), 0, 5),   # operacja przed istniejącą rezerwacją też musi mieścić się w zmianie
+])
+def test_single_team_gets_eleven_hours_of_uninterrupted_rest(busy, reported_h, expected_start):
+    sched, _ = plan_repairs(
+        [_seq_fault("A", reported_h=reported_h)], [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(1)],
+        usage=_busy(busy),
+    )
+    assert sched[0]["start"] == expected_start
+
+
+def test_two_teams_are_not_bound_by_single_crew_rest():
+    sched, _ = plan_repairs(
+        [_seq_fault("A", reported_h=12)], [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(2)], usage=_busy((0, 6))
+    )
+    assert sched[0]["start"] == 12
+
+
+def assert_crew_rest(schedule, vessels):
+    """Jeden zespół: praca bez 11-godzinnej przerwy trwa od początku do końca najwyżej 13 h."""
+    for v in vessels:
+        if v.teams > 1:
+            continue
+        spans = sorted((r["start"], r["end"]) for r in schedule if r["start"] is not None and r["vessel_id"] == v.vessel_id)
+        first = last = None
+        for a, b in spans:
+            if first is None or a - last >= 11:
+                first = a
+            last = b
+            assert last - first <= 13, spans
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_real_plans_keep_crew_rest(seed):
+    vessels = gen_vessels()
+    sched, _ = plan_repairs(gen_faults(n=60, seed=seed), gen_windows(14, seed=seed), vessels)
+    assert_crew_rest(sched, vessels)

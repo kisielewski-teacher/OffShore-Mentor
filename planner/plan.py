@@ -73,6 +73,9 @@ def transit_time_km(distance_km: float, speed_knots: float) -> float:
 
 # Jeden zespół pracuje najwyżej tyle godzin w każdych kolejnych 24 godzinach.
 TEAM_HOURS_PER_DAY = 12
+# Przerwa krótsza niż tyle godzin nie jest odpoczynkiem: praca rozdzielona takimi
+# przerwami musi się zmieścić w zmianie o długości 24 - REST_HOURS.
+REST_HOURS = 11
 
 
 def daily_hour_limit(vessel: Vessel) -> int:
@@ -80,8 +83,26 @@ def daily_hour_limit(vessel: Vessel) -> int:
     return min(24, TEAM_HOURS_PER_DAY * vessel.teams)
 
 
+def _shift_fits(busy: Sequence[int], start: int, end: int) -> bool:
+    """Czy zmiana zawierająca [start, end) zostawia `REST_HOURS` na odpoczynek."""
+
+    def work(a: int, b: int) -> List[int]:
+        return [h for h in range(max(a, 0), min(b, len(busy))) if busy[h]]
+
+    first, last = start, end
+    while last - first <= 24 - REST_HOURS:
+        before, after = work(first - REST_HOURS, first), work(last, last + REST_HOURS)
+        if not before and not after:
+            return True
+        first = min(before, default=first)
+        last = max(after, default=last - 1) + 1
+    return False
+
+
 def _keeps_rest(busy: Sequence[int], start: int, end: int, limit: int) -> bool:
-    """Czy dołożenie pracy w [start, end) nie łamie limitu w żadnych 24 h."""
+    """Czy dołożenie pracy w [start, end) nie łamie odpoczynku ani limitu w żadnych 24 h."""
+    if not _shift_fits(busy, start, end):
+        return False
     hours = [
         1 if start <= h < end or (0 <= h < len(busy) and busy[h]) else 0
         for h in range(start - 23, end + 23)
@@ -98,8 +119,9 @@ def earliest_free_start(
     busy: Sequence[int], earliest: int, duration: int, latest_end: int, limit: int = 24
 ) -> Optional[int]:
     """Pierwsza godzina >= `earliest`, od której statek jest wolny przez
-    `duration` godzin, kończy najpóźniej w `latest_end` i nie przekracza
-    `limit` godzin pracy w żadnych 24 h; None, gdy takiej nie ma.
+    `duration` godzin i kończy najpóźniej w `latest_end`; None, gdy takiej nie ma.
+    Przy `limit` < 24 (jeden zespół) pilnuje też `limit` godzin pracy w każdych
+    24 h i `REST_HOURS` nieprzerwanego odpoczynku.
     Godziny poza tablicą `busy` są wolne.
     """
     if duration > limit and limit < 24:

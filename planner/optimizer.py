@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import pulp
 
 from planner.plan import (
+    REST_HOURS,
     Fault,
     Vessel,
     Window,
@@ -113,6 +114,25 @@ def _build_candidates(
                         }
                     )
     return candidates
+
+
+def _add_rest_constraints(prob: "pulp.LpProblem", vid: str, busy: Dict) -> None:
+    """Dwie zajęte godziny odległe o więcej niż zmiana wymagają między nimi
+    bloku `REST_HOURS` wolnych godzin. Wystarczą pary do 23 h: w dłuższym
+    ciągu pracy bez przerwy zawsze taka para występuje.
+    """
+    shift = 24 - REST_HOURS
+    rest = {}  # t -> 1, gdy [t, t + REST_HOURS) jest wolne (ciągła wystarczy, bo b są 0/1)
+    for t in range(min(busy) + 1, max(busy) - REST_HOURS + 1):
+        rest[t] = prob.add_variable(f"r_{vid}_{t}", lowBound=0, upBound=1)
+        for h in range(t, t + REST_HOURS):
+            if h in busy:
+                prob += rest[t] + busy[h] <= 1
+    for first in busy:
+        for last in range(first + shift, first + 24):
+            if last in busy:
+                between = pulp.lpSum(rest[t] for t in range(first + 1, last - REST_HOURS + 1) if t in rest)
+                prob += busy[first] + busy[last] <= 1 + between
 
 
 def solve_optimal_schedule(
@@ -248,7 +268,8 @@ def solve_optimal_schedule(
 
     # Ograniczenie zajętości statku: godzinowe, analogicznie do `usage` w
     # plan_repairs, żeby uniknąć O(kandydaci^2) ograniczeń parami. Zajęta godzina
-    # wymaga opłaconego dnia (y), a jeden zespół ma limit godzin w każdych 24 h.
+    # wymaga opłaconego dnia (y), a jeden zespół ma limit godzin w każdych 24 h
+    # i przerwę co najmniej REST_HOURS między zmianami.
     by_vessel_hour: Dict[Tuple[str, int], List[int]] = {}
     for i, c in enumerate(candidates):
         for h in range(c["start"], c["end"]):
@@ -271,6 +292,8 @@ def solve_optimal_schedule(
             window = [busy[(vid, h)] for h in range(s, s + 24) if (vid, h) in busy]
             if len(window) > limit:
                 prob += pulp.lpSum(window) <= limit
+        if limit < 24 and hours:
+            _add_rest_constraints(prob, vid, {h: busy[(vid, h)] for h in hours})
 
     cost_term = pulp.lpSum(values[i] * x[i] for i in range(len(candidates)))
     urgency_term = pulp.lpSum(

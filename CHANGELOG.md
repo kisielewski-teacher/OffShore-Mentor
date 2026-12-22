@@ -26,6 +26,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Solver optymalny uwzględnia wartość utraconej energii; porównanie z heurystyką pokazuje MWh i PLN.
 - Koszt statku to jedna stawka za każdy dzień pracy, a nie za każdą operację.
 - Jeden zespół pracuje najwyżej 12 h w każdych 24 h; statek z dwoma zespołami całą dobę.
+- Załoga jednego zespołu ma 11 h nieprzerwanego odpoczynku; krótsza przerwa nie przerywa zmiany (najwyżej 13 h od początku do końca).
 - Usunięty przełącznik „Dzień pracy = 8h”.
 - Nowe wydanie podręcznika ucznia, budowane skryptem `tools/podrecznik.py`.
 - Domyślna liczba usterek to 40 (było 30), żeby w domyślnym scenariuszu było co analizować.
