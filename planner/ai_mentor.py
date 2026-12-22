@@ -76,6 +76,7 @@ REASON_LABELS = {
     "TOO_SHORT": "okna pogodowe za krótkie na dojazd i naprawę",
     "BUSY": "wszystkie statki zajęte innymi naprawami",
     "NO_VESSEL": "brak statków we flocie",
+    "CREW_LIMIT": "operacja dłuższa niż dobowy czas pracy załogi",
 }
 
 

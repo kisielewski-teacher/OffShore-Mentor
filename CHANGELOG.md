@@ -24,6 +24,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Produkcja zależy od wiatru w każdej godzinie przestoju (krzywa mocy), a nie od stałego współczynnika 0,45.
 - Nowy suwak ceny energii oraz wskaźniki „Strata energii” i „Koszt + strata”.
 - Solver optymalny uwzględnia wartość utraconej energii; porównanie z heurystyką pokazuje MWh i PLN.
+- Koszt statku to jedna stawka za każdy dzień pracy, a nie za każdą operację.
+- Jeden zespół pracuje najwyżej 12 h w każdych 24 h; statek z dwoma zespołami całą dobę.
+- Usunięty przełącznik „Dzień pracy = 8h”.
 - Nowe wydanie podręcznika ucznia, budowane skryptem `tools/podrecznik.py`.
 - Domyślna liczba usterek to 40 (było 30), żeby w domyślnym scenariuszu było co analizować.
 - Poprawka: statek może wykonać kilka napraw po kolei w jednym oknie pogodowym (wcześniej operacja zaczynała się tylko na początku okna albo w godzinie zgłoszenia).

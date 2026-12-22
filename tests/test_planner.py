@@ -334,7 +334,7 @@ def test_plan_repairs_usage_none_default_matches_no_usage_arg():
 def test_plan_repairs_carried_usage_blocks_reuse_of_reserved_hours():
     # plan_repairs szuka pierwszej wolnej godziny w oknie, więc rezerwacja
     # z `usage` przesuwa start za zajęte godziny (w tym samym oknie).
-    vessel = Vessel(vessel_id="V01", name="Only Vessel", teams=1, speed_kn=100.0, day_cost_pln=1000.0)
+    vessel = Vessel(vessel_id="V01", name="Only Vessel", teams=2, speed_kn=100.0, day_cost_pln=1000.0)
     window_blocked = Window(win_id="W_BLOCKED", start=0, end=50, hs_m=0.5, wind_ms=5.0)
     fault = Fault(fault_id="F001", turbine_id="T001", reported_h=0, repair_hours=4, priority=1, lat=55.0, lon=16.9)
 
@@ -438,7 +438,7 @@ def test_operation_fills_gap_before_existing_reservation():
         usage["V"][h] = 1
     sched, _ = plan_repairs(
         [_seq_fault("A"), _seq_fault("B", repair_hours=13), _seq_fault("C")],
-        [Window("W", 0, 48, 0.5, 5.0)], [_seq_vessel("V")], usage=usage,
+        [Window("W", 0, 48, 0.5, 5.0)], [_crew_vessel(2)], usage=usage,
     )
     r = _rows(sched)
     assert (r["A"]["start"], r["A"]["end"]) == (0, 6)
@@ -451,3 +451,51 @@ def test_no_second_repair_when_window_has_no_room_left():
         [_seq_fault("A"), _seq_fault("B")], [Window("W", 0, 11, 0.5, 5.0)], [_seq_vessel("V")]
     )
     assert sum(r["start"] is not None for r in sched) == 1
+
+
+# ------------------------------
+#   Dniówki i czas pracy załóg
+# ------------------------------
+
+
+def _crew_vessel(teams, vid="V", cost=1000.0):
+    return Vessel(vessel_id=vid, name=vid, teams=teams, speed_kn=30.0, day_cost_pln=cost)
+
+
+def test_two_repairs_on_one_day_are_one_day_rate():
+    sched, cost = plan_repairs(
+        [_seq_fault("A"), _seq_fault("B")], [Window("W", 0, 48, 0.5, 5.0)], [_crew_vessel(2)]
+    )
+    assert cost == 1000.0
+    assert sorted(r["cost_pln"] for r in sched) == [0.0, 1000.0]
+
+
+def test_operation_over_midnight_pays_two_days():
+    _, cost = plan_repairs([_seq_fault("A", reported_h=22)], [Window("W", 0, 48, 0.5, 5.0)], [_crew_vessel(2)])
+    assert cost == 2000.0
+
+
+def test_day_already_paid_in_carried_usage_is_not_billed_again():
+    usage = {"V": [1] * 6 + [0] * 43}
+    _, cost = plan_repairs([_seq_fault("A")], [Window("W", 0, 48, 0.5, 5.0)], [_crew_vessel(2)], usage=usage)
+    assert cost == 0.0
+
+
+def test_single_team_rests_after_twelve_hours_in_any_24():
+    # operacja = 1 + 4 + 1 = 6 h; dwie dają 12 h, trzecia musi poczekać do godz. 24
+    faults = [_seq_fault(x) for x in "ABC"]
+    sched, _ = plan_repairs(faults, [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(1)])
+    assert sorted(r["start"] for r in sched) == [0, 6, 24]
+
+
+def test_two_teams_work_around_the_clock():
+    faults = [_seq_fault(x) for x in "ABC"]
+    sched, _ = plan_repairs(faults, [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(2)])
+    assert sorted(r["start"] for r in sched) == [0, 6, 12]
+
+
+def test_single_team_cannot_take_operation_longer_than_shift():
+    sched, _ = plan_repairs(
+        [_seq_fault("A", repair_hours=12)], [Window("W", 0, 72, 0.5, 5.0)], [_crew_vessel(1)]
+    )
+    assert sched[0]["start"] is None

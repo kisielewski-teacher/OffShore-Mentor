@@ -159,7 +159,6 @@ Po uruchomieniu aplikacji widoczne są suwaki i przełączniki konfiguracji symu
 | Parametr | Zakres | Opis |
 | --- | --- | --- |
 | **Próg wiatru [m/s]** | 5–20 m/s | Maksymalna dopuszczalna prędkość wiatru; im niższy próg, tym trudniej o okno |
-| **Dzień pracy = 8h** | Tak/Nie | Jeśli zaznaczone, koszty liczone są na podstawie 8-godzinnych dni roboczych; odznaczone = 24 h |
 
 #### Prawa kolumna
 
@@ -171,7 +170,7 @@ Po uruchomieniu aplikacji widoczne są suwaki i przełączniki konfiguracji symu
 
 > **Wskazówka:** Zacznij od domyślnych ustawień (40 usterek, Hs ≤ 1,5 m, wiatr ≤ 15 m/s) i kliknij **Start symulacji**.
 
-Progi Hs i wiatru oraz przełącznik dnia pracy są współdzielone przez obie zakładki opisane niżej.
+Progi Hs i wiatru są współdzielone przez obie zakładki opisane niżej.
 
 ---
 
@@ -194,7 +193,7 @@ Po uruchomieniu symulacji pojawiają się trzy metryki:
 | --- | --- |
 | **Zaplanowane naprawy** | Liczba usterek, do których udało się przydzielić statek i okno pogodowe |
 | **Niezaplanowane** | Usterki, które nie mieszczą się w żadnym dostępnym oknie (np. zbyt surowe progi) |
-| **Szac. koszt [PLN]** | Łączny koszt operacji serwisowych obliczony na podstawie dobowych stawek statków |
+| **Szac. koszt [PLN]** | Łączny koszt statków: jedna stawka dobowa za każdy dzień pracy statku (jeden zespół pracuje najwyżej 12 h w 24 h) |
 
 ---
 

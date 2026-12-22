@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import List, Tuple, Dict, Optional, Sequence
+from typing import List, Tuple, Dict, Optional, Sequence, Set
 import math
 import random
 
@@ -71,13 +71,39 @@ def transit_time_km(distance_km: float, speed_knots: float) -> float:
     return distance_km / speed_kmh
 
 
+# Jeden zespół pracuje najwyżej tyle godzin w każdych kolejnych 24 godzinach.
+TEAM_HOURS_PER_DAY = 12
+
+
+def daily_hour_limit(vessel: Vessel) -> int:
+    """Ile godzin w każdych 24 może pracować statek (2 zespoły = całą dobę)."""
+    return min(24, TEAM_HOURS_PER_DAY * vessel.teams)
+
+
+def _keeps_rest(busy: Sequence[int], start: int, end: int, limit: int) -> bool:
+    """Czy dołożenie pracy w [start, end) nie łamie limitu w żadnych 24 h."""
+    hours = [
+        1 if start <= h < end or (0 <= h < len(busy) and busy[h]) else 0
+        for h in range(start - 23, end + 23)
+    ]
+    total = sum(hours[:24])
+    for i in range(24, len(hours)):
+        if total > limit:
+            return False
+        total += hours[i] - hours[i - 24]
+    return total <= limit
+
+
 def earliest_free_start(
-    busy: Sequence[int], earliest: int, duration: int, latest_end: int
+    busy: Sequence[int], earliest: int, duration: int, latest_end: int, limit: int = 24
 ) -> Optional[int]:
     """Pierwsza godzina >= `earliest`, od której statek jest wolny przez
-    `duration` godzin i kończy najpóźniej w `latest_end`; None, gdy takiej nie ma.
+    `duration` godzin, kończy najpóźniej w `latest_end` i nie przekracza
+    `limit` godzin pracy w żadnych 24 h; None, gdy takiej nie ma.
     Godziny poza tablicą `busy` są wolne.
     """
+    if duration > limit and limit < 24:
+        return None
     start = earliest
     while start + duration <= latest_end:
         for h in range(start + duration - 1, start - 1, -1):
@@ -85,8 +111,26 @@ def earliest_free_start(
                 start = h + 1
                 break
         else:
-            return start
+            if limit >= 24 or _keeps_rest(busy, start, start + duration, limit):
+                return start
+            start += 1
     return None
+
+
+def bill_days(rows: List[Dict], vessels: Sequence[Vessel], paid: Set[Tuple[str, int]]) -> float:
+    """Wpisuje do wierszy `cost_pln`: jedna stawka dobowa za każdy dzień pracy
+    statku, niezależnie od liczby operacji. Koszt dnia dostaje pierwsza
+    operacja, która go zaczyna; `paid` (statek, dzień) jest uzupełniane.
+    Zwraca sumę dopisanych kosztów.
+    """
+    rate = {v.vessel_id: v.day_cost_pln for v in vessels}
+    total = 0.0
+    for row in sorted((r for r in rows if r["start"] is not None), key=lambda r: r["start"]):
+        days = {(row["vessel_id"], d) for d in range(row["start"] // 24, (row["end"] - 1) // 24 + 1)}
+        row["cost_pln"] = len(days - paid) * rate[row["vessel_id"]]
+        paid |= days
+        total += row["cost_pln"]
+    return total
 
 
 # ------------------------------
@@ -102,7 +146,6 @@ def plan_repairs(
     wind_thr: float = 15.0,
     port_lat: float = 54.580,
     port_lon: float = 16.860,
-    workday_hours: int = 8,
     *,
     usage: Optional[Dict[str, List[int]]] = None,
 ) -> Tuple[List[Dict], float]:
@@ -128,7 +171,8 @@ def plan_repairs(
                 arr.extend([0] * (horizon + 1 - len(arr)))
 
     schedule: List[Dict] = []
-    total_cost = 0.0
+    # dni opłacone wcześniej (przeniesiona zajętość statków)
+    paid = {(vid, h // 24) for vid, hours in usage.items() for h, busy in enumerate(hours) if busy}
 
     for f in faults_sorted:
         assigned = False
@@ -148,7 +192,8 @@ def plan_repairs(
                 transit_h = transit_time_km(distance_km, v.speed_kn)
                 operation_h = 2 * math.ceil(transit_h) + int(f.repair_hours)
                 start = earliest_free_start(
-                    usage[v.vessel_id], max(w.start, f.reported_h), operation_h, w.end
+                    usage[v.vessel_id], max(w.start, f.reported_h), operation_h, w.end,
+                    daily_hour_limit(v),
                 )
                 if start is None:
                     continue
@@ -164,11 +209,6 @@ def plan_repairs(
             for h in range(start, end):
                 usage[v.vessel_id][h] = 1
 
-            # Koszt proporcjonalny do liczby dni pracy
-            days = math.ceil((end - start) / max(workday_hours, 1))
-            cost = days * v.day_cost_pln
-            total_cost += cost
-
             schedule.append(
                 {
                     "fault_id": f.fault_id,
@@ -177,7 +217,7 @@ def plan_repairs(
                     "end": end,
                     "vessel_id": v.vessel_id,
                     "vessel_name": v.name,
-                    "cost_pln": cost,
+                    "cost_pln": 0.0,  # uzupełnia bill_days
                     "priority": f.priority,
                     "distance_km": round(distance_km, 2),
                     "transit_h": round(transit_h, 2),
@@ -205,7 +245,7 @@ def plan_repairs(
                 }
             )
 
-    return schedule, total_cost
+    return schedule, bill_days(schedule, vessels, paid)
 
 
 # ------------------------------

@@ -20,6 +20,8 @@ from planner.plan import (
     Fault,
     Vessel,
     Window,
+    bill_days,
+    daily_hour_limit,
     feasible,
     haversine,
     lost_energy_mwh,
@@ -70,7 +72,6 @@ def _build_candidates(
     wind_thr: float,
     port_lat: float,
     port_lon: float,
-    workday_hours: int,
     step_h: int = SOLVER_START_STEP_H,
 ) -> List[Dict]:
     """Generuje wykonalne czwórki (usterka, okno, statek, godzina startu co `step_h`).
@@ -91,8 +92,8 @@ def _build_candidates(
                 repair_h_int = int(f.repair_hours)
                 operation_h = transit_h_int + repair_h_int + transit_h_int
 
-                days = math.ceil(operation_h / max(workday_hours, 1))
-                cost = days * v.day_cost_pln
+                if operation_h > daily_hour_limit(v) and daily_hour_limit(v) < 24:
+                    continue
                 first = max(w.start, f.reported_h)
 
                 for start in range(first, w.end - operation_h + 1, step_h):
@@ -105,7 +106,7 @@ def _build_candidates(
                             "end": start + operation_h,
                             "vessel_id": v.vessel_id,
                             "vessel_name": v.name,
-                            "cost_pln": cost,
+                            "cost_pln": 0.0,
                             "distance_km": round(distance_km, 2),
                             "transit_h": round(transit_h, 2),
                             "win_id": w.win_id,
@@ -122,7 +123,6 @@ def solve_optimal_schedule(
     wind_thr: float = 15.0,
     port_lat: float = 54.580,
     port_lon: float = 16.860,
-    workday_hours: int = 8,
     time_limit_s: float = SOLVER_TIME_LIMIT_S,
     *,
     energy_price_pln_mwh: float = 0.0,
@@ -149,7 +149,7 @@ def solve_optimal_schedule(
     """
     t0 = time.perf_counter()
     candidates = _build_candidates(
-        faults, windows, vessels, hs_thr, wind_thr, port_lat, port_lon, workday_hours
+        faults, windows, vessels, hs_thr, wind_thr, port_lat, port_lon
     )
 
     def _unassigned_rows(assigned_ids: set) -> List[Dict]:
@@ -194,7 +194,7 @@ def solve_optimal_schedule(
     # Plan heurystyki jako dodatkowe kandydaty i zabezpieczenie po limicie czasu.
     heuristic, _ = plan_repairs(
         faults, windows, vessels, hs_thr=hs_thr, wind_thr=wind_thr,
-        port_lat=port_lat, port_lon=port_lon, workday_hours=workday_hours,
+        port_lat=port_lat, port_lon=port_lon,
     )
     index = {(c["fault_id"], c["vessel_id"], c["start"]): i for i, c in enumerate(candidates)}
     hint: List[int] = []
@@ -212,12 +212,13 @@ def solve_optimal_schedule(
     faults_by_id = {f.fault_id: f for f in faults}
 
     def _value(c: Dict) -> float:
-        """Koszt kandydata minus wartość energii, którą ratuje względem braku naprawy."""
+        """Minus wartość energii, którą kandydat ratuje względem braku naprawy.
+        Koszt statku liczą osobne zmienne dzień-statek."""
         if not energy_price_pln_mwh:
-            return c["cost_pln"]
+            return 0.0
         f = faults_by_id[c["fault_id"]]
         saved = lost_energy_mwh(f, None, horizon_h, wind) - lost_energy_mwh(f, c, horizon_h, wind)
-        return c["cost_pln"] - energy_price_pln_mwh * saved
+        return -energy_price_pln_mwh * saved
 
     values = [_value(c) for c in candidates]
     # Jedna naprawa na usterkę, więc suma największych |wartości| po usterkach
@@ -225,7 +226,13 @@ def solve_optimal_schedule(
     largest: Dict[str, float] = {}
     for c, v in zip(candidates, values):
         largest[c["fault_id"]] = max(largest.get(c["fault_id"], 0.0), abs(v))
-    big_m = 2 * sum(largest.values()) + 1
+    rate = {v.vessel_id: v.day_cost_pln for v in vessels}
+
+    def _days(c: Dict):
+        return {(c["vessel_id"], d) for d in range(c["start"] // 24, (c["end"] - 1) // 24 + 1)}
+
+    all_days = set().union(*(_days(c) for c in candidates))
+    big_m = 2 * sum(largest.values()) + sum(rate[v] for v, _ in all_days) + 1
 
     prob = pulp.LpProblem("offshore_repair_scheduling", pulp.LpMinimize)
     x = {i: prob.add_variable(f"x_{i}", cat="Binary") for i in range(len(candidates))}
@@ -240,21 +247,37 @@ def solve_optimal_schedule(
             prob += pulp.lpSum(x[i] for i in idxs) <= 1
 
     # Ograniczenie zajętości statku: godzinowe, analogicznie do `usage` w
-    # plan_repairs, żeby uniknąć O(kandydaci^2) ograniczeń parami.
+    # plan_repairs, żeby uniknąć O(kandydaci^2) ograniczeń parami. Zajęta godzina
+    # wymaga opłaconego dnia (y), a jeden zespół ma limit godzin w każdych 24 h.
     by_vessel_hour: Dict[Tuple[str, int], List[int]] = {}
     for i, c in enumerate(candidates):
         for h in range(c["start"], c["end"]):
             by_vessel_hour.setdefault((c["vessel_id"], h), []).append(i)
-    for idxs in by_vessel_hour.values():
-        if len(idxs) > 1:
-            prob += pulp.lpSum(x[i] for i in idxs) <= 1
+    y = {d: prob.add_variable(f"d_{d[0]}_{d[1]}", cat="Binary") for d in sorted(all_days)}
+    limits = {v.vessel_id: daily_hour_limit(v) for v in vessels}
+    busy = {}
+    for (vid, h), idxs in by_vessel_hour.items():
+        if limits[vid] < 24:
+            # zmienna "statek zajęty w godzinie h" skraca ograniczenia 24-godzinne
+            b = prob.add_variable(f"b_{vid}_{h}", lowBound=0, upBound=1)
+            prob += pulp.lpSum(x[i] for i in idxs) == b
+            busy[(vid, h)] = b
+            prob += b <= y[(vid, h // 24)]
+        else:
+            prob += pulp.lpSum(x[i] for i in idxs) <= y[(vid, h // 24)]
+    for vid, limit in limits.items():
+        hours = sorted(h for v, h in busy if v == vid)
+        for s in range(hours[0], max(hours[0], hours[-1] - 23) + 1) if hours else []:
+            window = [busy[(vid, h)] for h in range(s, s + 24) if (vid, h) in busy]
+            if len(window) > limit:
+                prob += pulp.lpSum(window) <= limit
 
     cost_term = pulp.lpSum(values[i] * x[i] for i in range(len(candidates)))
     urgency_term = pulp.lpSum(
         big_m * _urgency_weight(candidates[i]["priority"]) * x[i]
         for i in range(len(candidates))
     )
-    prob += cost_term - urgency_term
+    prob += cost_term + pulp.lpSum(rate[d[0]] * y[d] for d in y) - urgency_term
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         log_path = str(Path(tmp_dir) / "cbc.log")
@@ -296,7 +319,8 @@ def solve_optimal_schedule(
     chosen = [i for i in x if solved and (pulp.value(x[i]) or 0) > 0.5]
 
     def _objective(idxs: List[int]) -> float:
-        return sum(
+        days = set().union(*(_days(candidates[i]) for i in idxs)) if idxs else set()
+        return sum(rate[v] for v, _ in days) + sum(
             values[i] - big_m * _urgency_weight(candidates[i]["priority"]) for i in idxs
         )
 
@@ -305,13 +329,12 @@ def solve_optimal_schedule(
     assigned_ids = {candidates[i]["fault_id"] for i in chosen}
 
     schedule_rows = []
-    total_cost = 0.0
     for i in chosen:
         c = candidates[i]
         row = {k: v for k, v in c.items() if k != "priority"}
         row["priority"] = c["priority"]
         schedule_rows.append(row)
-        total_cost += c["cost_pln"]
+    total_cost = bill_days(schedule_rows, vessels, set())
 
     schedule_rows.extend(_unassigned_rows(assigned_ids))
 

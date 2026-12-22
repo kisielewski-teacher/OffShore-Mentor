@@ -49,9 +49,9 @@ def test_fault_reported_after_last_good_window():
 
 
 def test_window_too_short_for_operation():
-    # tranzyt przy 100 w. to kilka godzin; naprawa 16 h nie mieści się w oknie 10 h
-    code, text = _diag(_fault(repair_hours=16), [Window("W1", 0, 10, 0.5, 5.0)])
-    assert code == "TOO_SHORT" and "16" in text
+    # tranzyt przy 100 w. to kilka godzin; naprawa 10 h nie mieści się w oknie 10 h
+    code, text = _diag(_fault(repair_hours=10), [Window("W1", 0, 8, 0.5, 5.0)])
+    assert code == "TOO_SHORT" and "10" in text
 
 
 def test_vessels_busy_when_window_would_fit():
@@ -83,7 +83,7 @@ def test_experiment_reports_before_and_after(key):
     faults = gen_faults(n=30, seed=5)
     res = run_experiment(
         key, faults, lambda hs, wd: gen_windows(14, seed=5), gen_vessels(),
-        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24,
+        hs_thr=1.5, wind_thr=15.0, horizon_h=14 * 24,
     )
     for side in ("before", "after"):
         r = res[side]
@@ -96,7 +96,7 @@ def test_extra_vessel_never_reduces_planned_repairs():
     faults = gen_faults(n=40, seed=11)
     res = run_experiment(
         "extra_vessel", faults, lambda hs, wd: gen_windows(14, seed=11), gen_vessels(count=1),
-        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24,
+        hs_thr=1.5, wind_thr=15.0, horizon_h=14 * 24,
     )
     assert res["after"]["planned"] >= res["before"]["planned"]
 
@@ -107,21 +107,21 @@ def test_looser_thresholds_never_reduce_planned_on_synthetic_weather(seed, hs, w
     faults = gen_faults(n=25, seed=seed)
     res = run_experiment(
         "loose_hs", faults, lambda h, w: gen_windows(14, seed=seed), gen_vessels(),
-        hs_thr=hs, wind_thr=wind, workday_hours=8, horizon_h=14 * 24,
+        hs_thr=hs, wind_thr=wind, horizon_h=14 * 24,
     )
     assert res["after"]["planned"] >= res["before"]["planned"]
 
 
 def test_unknown_experiment_is_rejected():
     with pytest.raises(KeyError):
-        run_experiment("nope", [], lambda h, w: [], [], 1.5, 15.0, 8, 336)
+        run_experiment("nope", [], lambda h, w: [], [], 1.5, 15.0, 336)
 
 
 def test_experiment_uses_hourly_wind_and_reports_money():
     faults = gen_faults(n=10, seed=5)
     res = run_experiment(
         "extra_vessel", faults, lambda h, w: gen_windows(14, seed=5), gen_vessels(),
-        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24,
+        hs_thr=1.5, wind_thr=15.0, horizon_h=14 * 24,
         wind=[0.0] * (14 * 24), energy_price=500.0,
     )
     for side in ("before", "after"):
@@ -131,6 +131,11 @@ def test_experiment_uses_hourly_wind_and_reports_money():
 def test_experiment_money_is_energy_times_price():
     res = run_experiment(
         "extra_vessel", gen_faults(n=10, seed=5), lambda h, w: gen_windows(14, seed=5), gen_vessels(),
-        hs_thr=1.5, wind_thr=15.0, workday_hours=8, horizon_h=14 * 24, energy_price=400.0,
+        hs_thr=1.5, wind_thr=15.0, horizon_h=14 * 24, energy_price=400.0,
     )
     assert res["before"]["lost_pln"] == pytest.approx(400.0 * res["before"]["lost_mwh"])
+
+
+def test_operation_too_long_for_every_crew_is_explained():
+    code, text = _diag(_fault(repair_hours=16), [Window("W1", 0, 48, 0.5, 5.0)])
+    assert code == "CREW_LIMIT" and "12" in text

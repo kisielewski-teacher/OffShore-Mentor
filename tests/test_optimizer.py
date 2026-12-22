@@ -185,9 +185,9 @@ def test_energy_price_can_justify_more_expensive_vessel():
     slow = Vessel(vessel_id="SLOW", name="S", teams=1, speed_kn=8.0, day_cost_pln=1_000.0)
     windows = [Window("W", 0, 60, 0.5, 5.0)]
     args = ([_one_fault()], windows, [slow, fast])
-    cheap, _, _ = solve_optimal_schedule(*args, workday_hours=24)
+    cheap, _, _ = solve_optimal_schedule(*args)
     rich, _, _ = solve_optimal_schedule(
-        *args, workday_hours=24, energy_price_pln_mwh=1000.0, horizon_h=336, wind=[10.0] * 336,
+        *args, energy_price_pln_mwh=1000.0, horizon_h=336, wind=[10.0] * 336,
     )
     assert cheap[0]["vessel_id"] == "SLOW"
     assert rich[0]["vessel_id"] == "FAST"
@@ -238,3 +238,31 @@ def test_solver_is_never_worse_than_heuristic_on_big_instance(seed):
     assert unplanned_o <= unplanned_h
     if unplanned_o == unplanned_h:
         assert money_o <= money_h * 1.0001
+
+
+# ------------------------------
+#   Dniówki i czas pracy załóg (solver)
+# ------------------------------
+
+
+def _team_vessel(vid, teams, cost):
+    return Vessel(vessel_id=vid, name=vid, teams=teams, speed_kn=30.0, day_cost_pln=cost)
+
+
+def test_solver_shares_one_day_rate_between_repairs():
+    # dwie naprawy jednym droższym statkiem (jedna dniówka) są tańsze niż dwa tańsze statki
+    big = _team_vessel("BIG", 2, 1500.0)
+    small = [_team_vessel("S1", 1, 1000.0)]
+    faults = [_one_fault(repair_hours=6), _one_fault(fault_id="F002", turbine_id="T002", repair_hours=6)]
+    # operacja 8 h: jeden zespół zrobi tylko jedną na dobę
+    small.append(_team_vessel("S2", 1, 1000.0))
+    schedule, cost, meta = solve_optimal_schedule(faults, [Window("W", 0, 17, 0.5, 5.0)], [big] + small)
+    assert meta["status"] == "optimal"
+    assert cost == 1500.0
+    assert {r["vessel_id"] for r in schedule} == {"BIG"}
+
+
+def test_solver_respects_single_team_rest():
+    faults = [_one_fault(fault_id=f"F{i}", turbine_id=f"T{i}") for i in range(3)]
+    schedule, _, _ = solve_optimal_schedule(faults, [Window("W", 0, 23, 0.5, 5.0)], [_team_vessel("S", 1, 1000.0)])
+    assert sum(r["start"] is not None for r in schedule) == 2

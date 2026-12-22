@@ -16,7 +16,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import pandas as pd
 
-from planner.plan import Fault, Vessel, Window, plan_repairs
+from planner.plan import Fault, Vessel, Window, bill_days, plan_repairs
 
 _SCHEDULE_COLUMNS = [
     "fault_id", "turbine_id", "start", "end", "vessel_id", "vessel_name",
@@ -42,7 +42,6 @@ def run_rolling_simulation(
     horizon_days: int,
     hs_thr: float = 1.5,
     wind_thr: float = 15.0,
-    workday_hours: int = 8,
     port_lat: float = 54.580,
     port_lon: float = 16.860,
     on_day_complete: Optional[Callable[[int, int], None]] = None,
@@ -64,6 +63,7 @@ def run_rolling_simulation(
     committed_rows: List[Dict] = []
     snapshots: List[DaySnapshot] = []
     cumulative_cost = 0.0
+    paid_days = set()
 
     for day in range(horizon_days):
         now = day * 24
@@ -83,7 +83,7 @@ def run_rolling_simulation(
             backlog, windows_from_now, vessels,
             hs_thr=hs_thr, wind_thr=wind_thr,
             port_lat=port_lat, port_lon=port_lon,
-            workday_hours=workday_hours, usage=usage,
+            usage=usage,
         )
 
         committed_today: List[Dict] = []
@@ -105,7 +105,8 @@ def run_rolling_simulation(
         committed_ids = {row["fault_id"] for row in committed_today}
         backlog = [f for f in backlog if f.fault_id not in committed_ids]
 
-        day_cost = sum(row["cost_pln"] for row in committed_today)
+        # przeliczone po odrzuceniu rezerwacji na przyszłe dni
+        day_cost = bill_days(committed_today, vessels, paid_days)
         cumulative_cost += day_cost
 
         vessel_hours_today: Dict[str, int] = {}

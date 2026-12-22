@@ -139,3 +139,14 @@ def test_small_fleet_backlog_grows_large_fleet_backlog_shrinks():
     assert large_backlog_final < snaps_small[-1].backlog_after, (
         "flota 4 statków powinna kończyć z mniejszym backlogiem niż flota 1 statku"
     )
+
+
+def test_rolling_cost_is_one_rate_per_vessel_day():
+    vessels = gen_vessels()
+    snapshots, df = run_rolling_simulation(
+        gen_faults(n=120, seed=3, arrival_horizon_h=14 * 24), gen_windows(14, seed=3), vessels, 14
+    )
+    rate = {v.vessel_id: v.day_cost_pln for v in vessels}
+    days = {(r.vessel_id, h // 24) for r in df.itertuples() for h in range(int(r.start), int(r.end))}
+    assert snapshots[-1].cumulative_cost == sum(rate[v] for v, _ in days)
+    assert df["cost_pln"].sum() == snapshots[-1].cumulative_cost

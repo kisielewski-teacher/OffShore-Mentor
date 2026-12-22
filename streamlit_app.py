@@ -262,7 +262,6 @@ with col1:
     hs_thr = st.slider("Próg Hs [m]", 0.5, 3.0, 1.5, 0.1)
 with col2:
     wind_thr = st.slider("Próg wiatru [m/s]", 5.0, 20.0, 15.0, 0.5)
-    workday_8h = st.checkbox("Dzień pracy = 8h (szacunek kosztów)", value=True)
     _weather_df = load_weather()
     _scenarios = available_scenarios(_weather_df)
     weather_choice = st.selectbox(
@@ -320,12 +319,11 @@ with tab1:
                 vessels,
                 hs_thr=hs_thr,
                 wind_thr=wind_thr,
-                workday_hours=(8 if workday_8h else 24),
             )
             df = pd.DataFrame(schedule)
         st.session_state.sim_data = (faults, windows, vessels, df, tot_cost)
         st.session_state.sim_params = {
-            "hs_thr": hs_thr, "wind_thr": wind_thr, "workday_h": 8 if workday_8h else 24,
+            "hs_thr": hs_thr, "wind_thr": wind_thr,
             "weather": weather_choice,
             "wind_series": make_wind(14, windows),
         }
@@ -351,7 +349,10 @@ with tab1:
         col_k4, col_k5, col_k6 = st.columns(3)
         col_k1.metric("Zaplanowane naprawy", planned)
         col_k2.metric("Niezaplanowane", unplanned)
-        col_k3.metric("Szac. koszt [PLN]", f"{tot_cost:,.0f}")
+        col_k3.metric(
+            "Szac. koszt [PLN]", f"{tot_cost:,.0f}",
+            help="Jedna stawka dobowa za każdy dzień pracy statku, bez względu na liczbę napraw.",
+        )
         col_k4.metric(
             "Utracona energia [MWh]",
             f"{lost_mwh:,.0f}",
@@ -634,6 +635,10 @@ with tab1:
 
         # Tabela harmonogramu
         st.subheader("📋 Tabela harmonogramu")
+        st.caption(
+            "Koszt dnia pracy statku jest wpisany przy pierwszej naprawie tego dnia (kolejne mają 0). "
+            "Jeden zespół pracuje najwyżej 12 h w każdych 24 h; statek z dwoma zespołami całą dobę."
+        )
         st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
 
         st.markdown("---")
@@ -658,7 +663,6 @@ with tab1:
                     vessels,
                     hs_thr=hs_thr,
                     wind_thr=wind_thr,
-                    workday_hours=(8 if workday_8h else 24),
                     energy_price_pln_mwh=energy_price,
                     horizon_h=14 * 24,
                     wind=wind_series,
@@ -778,7 +782,6 @@ with tab2:
         snapshots, df_committed = run_rolling_simulation(
             f2, w2, v2, roll_horizon_days,
             hs_thr=hs_thr, wind_thr=wind_thr,
-            workday_hours=(8 if workday_8h else 24),
             on_day_complete=_on_day_complete,
         )
         roll_progress.empty()
@@ -898,7 +901,7 @@ with tab3:
             counts = summarize_reasons(list(diagnoses.values()))
             names = {
                 "NO_WINDOW": "brak okna pogodowego", "AFTER_WINDOWS": "zgłoszona po ostatnim oknie",
-                "TOO_SHORT": "okna za krótkie", "BUSY": "statki zajęte", "NO_VESSEL": "brak statków",
+                "TOO_SHORT": "okna za krótkie", "BUSY": "statki zajęte", "NO_VESSEL": "brak statków", "CREW_LIMIT": "za długa dla załogi",
             }
             st.write(f"Niezaplanowane: **{len(unplanned_ids)}** z {len(m_faults)}. Główne przyczyny:")
             for code, n in sorted(counts.items(), key=lambda kv: -kv[1]):
@@ -927,7 +930,7 @@ with tab3:
                 run_experiment(
                     exp_key, m_faults,
                     lambda hs, wd: make_windows(14, choice=p["weather"], hs=hs, wind=wd),
-                    m_vessels, p["hs_thr"], p["wind_thr"], p["workday_h"], 14 * 24,
+                    m_vessels, p["hs_thr"], p["wind_thr"], 14 * 24,
                     wind=p["wind_series"], energy_price=energy_price,
                 ),
             )
@@ -988,6 +991,7 @@ with tab3:
                 "- **Hs** – znacząca wysokość fali; powyżej progu statek nie może bezpiecznie przekazać załogi na turbinę.\n"
                 "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
                 "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
+                "- **Zespół** – ekipa techników; jeden pracuje najwyżej 12 h na dobę, dwa na zmiany całą dobę.\n"
                 "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
                 "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc turbiny × krzywa mocy przy danym wietrze, godzina po godzinie).\n"
                 "- **Krzywa mocy** – turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza.\n"

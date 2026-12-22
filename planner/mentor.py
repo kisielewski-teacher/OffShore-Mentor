@@ -12,6 +12,7 @@ from planner.plan import (
     Fault,
     Vessel,
     Window,
+    daily_hour_limit,
     feasible,
     gen_vessels,
     haversine,
@@ -57,13 +58,26 @@ def diagnose_unplanned(
             f"W całym horyzoncie nie ma okna pogodowego z Hs ≤ {hs_thr:g} m i wiatrem "
             f"≤ {wind_thr:g} m/s. Rozważ łagodniejsze progi albo inny okres.",
         )
-    op_h = min(_operation_hours(fault, v) for v in vessels)
+    crews = [
+        v for v in vessels
+        if daily_hour_limit(v) >= 24 or _operation_hours(fault, v) <= daily_hour_limit(v)
+    ]
+    if not crews:
+        shortest = min(_operation_hours(fault, v) for v in vessels)
+        longest_shift = max(daily_hour_limit(v) for v in vessels)
+        return (
+            "CREW_LIMIT",
+            f"Operacja trwa ok. {shortest:.0f} h, a załoga może pracować najwyżej "
+            f"{longest_shift} h na dobę. Potrzebny statek z dwoma zespołami.",
+        )
+    op_h = min(_operation_hours(fault, v) for v in crews)
     usable = [w for w in good if max(w.start, fault.reported_h) + op_h <= w.end]
     if usable:
         return (
             "BUSY",
             f"Okno pogodowe by wystarczyło (operacja trwa ok. {op_h:.0f} h), ale statki były "
-            "zajęte ważniejszymi lub wcześniej obsłużonymi usterkami. Pomoże dodatkowy statek.",
+            "zajęte ważniejszymi lub wcześniej obsłużonymi usterkami albo załogi musiały "
+            "odpocząć. Pomoże dodatkowy statek.",
         )
     if all(w.end <= fault.reported_h for w in good):
         return (
@@ -87,10 +101,8 @@ def summarize_reasons(diagnoses: List[Tuple[str, str]]) -> Dict[str, int]:
     return counts
 
 
-def _run(faults, windows, vessels, hs_thr, wind_thr, workday_hours, horizon_h, wind, price) -> Dict:
-    schedule, cost = plan_repairs(
-        faults, windows, vessels, hs_thr=hs_thr, wind_thr=wind_thr, workday_hours=workday_hours
-    )
+def _run(faults, windows, vessels, hs_thr, wind_thr, horizon_h, wind, price) -> Dict:
+    schedule, cost = plan_repairs(faults, windows, vessels, hs_thr=hs_thr, wind_thr=wind_thr)
     planned = sum(1 for r in schedule if r["start"] is not None)
     lost_mwh = total_lost_energy_mwh(faults, schedule, horizon_h, wind)
     return {
@@ -109,7 +121,6 @@ def run_experiment(
     vessels: List[Vessel],
     hs_thr: float,
     wind_thr: float,
-    workday_hours: int,
     horizon_h: int,
     *,
     wind: Optional[Sequence[float]] = None,
@@ -130,6 +141,6 @@ def run_experiment(
         wind2 = wind_thr + 3.0
     elif key == "extra_vessel":
         vessels2 = gen_vessels(count=len(vessels) + 1)
-    before = _run(faults, windows_for(hs_thr, wind_thr), vessels, hs_thr, wind_thr, workday_hours, horizon_h, wind, energy_price)
-    after = _run(faults, windows_for(hs2, wind2), vessels2, hs2, wind2, workday_hours, horizon_h, wind, energy_price)
+    before = _run(faults, windows_for(hs_thr, wind_thr), vessels, hs_thr, wind_thr, horizon_h, wind, energy_price)
+    after = _run(faults, windows_for(hs2, wind2), vessels2, hs2, wind2, horizon_h, wind, energy_price)
     return {"label": label, "before": before, "after": after}

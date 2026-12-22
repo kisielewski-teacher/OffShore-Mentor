@@ -233,13 +233,13 @@ def fig_algorithm():
         (83, "1. Posortuj usterki: priorytet (1 → 3), potem godzina zgłoszenia"),
         (71, "2. Weź następną usterkę i przeglądaj okna od najwcześniejszego"),
         (59, "3. Okno spełnia progi Hs i wiatru?\nNIE → następne okno"),
-        (45, "4. Dla każdego statku znajdź pierwszą wolną godzinę,\nod której zdąży: dojazd + naprawa + powrót\n"
+        (45, "4. Dla każdego statku znajdź pierwszą wolną godzinę,\nod której zdąży (dojazd + naprawa + powrót)\ni nie przekroczy czasu pracy załogi\n"
              "Żaden statek nie zdąży → następne okno"),
-        (30, "5. Wybierz statek, który skończy najwcześniej.\nZajmij mu godziny i policz koszt"),
+        (30, "5. Wybierz statek, który skończy najwcześniej.\nZajmij mu godziny; nowy dzień pracy = dniówka"),
         (16, "6. Brak pasującego okna → usterka NIEZAPLANOWANA"),
         (4, "Są jeszcze usterki? Wróć do kroku 2. Jeśli nie — KONIEC"),
     ]
-    heights = [5, 5, 5, 7, 10, 7, 5, 5]
+    heights = [5, 5, 5, 7, 11, 7, 5, 5]
     for (y, text), h in zip(steps, heights):
         _node(ax, 50, y, 82, h, text)
     for i in range(len(steps) - 1):
@@ -375,9 +375,12 @@ def story_part1():
     s += qa("Co to jest Hs?",
             "Znacząca wysokość fali — średnia z jednej trzeciej najwyższych fal. To standardowa miara stanu morza; "
             "typowy bezpieczny próg dla statków serwisowych to Hs ≤ 1,5 m.")
-    s += qa("Jak liczony jest koszt operacji?",
-            "Liczba dni pracy (zaokrąglona w górę) razy stawka dobowa statku, osobno dla każdej operacji. Dzień "
-            "pracy to 8 lub 24 godziny, zależnie od ustawienia.")
+    s += qa("Jak liczony jest koszt?",
+            "Jedna stawka dobowa za każdy dzień, w którym statek pracował, bez względu na liczbę napraw. "
+            "Operacja przechodząca przez północ to dwa dni.")
+    s += qa("Czy załogi pracują bez przerwy?",
+            "Nie. Jeden zespół pracuje najwyżej 12 godzin w każdych kolejnych 24. Statek z dwoma zespołami może "
+            "pracować na zmiany całą dobę.")
     s += qa("Czy program działa bez internetu?",
             "Tak, poza tłem mapy. Pogoda 2024 jest zapisana w programie, a lokalny mentor AI (Ollama) po "
             "pobraniu działa na komputerze.")
@@ -397,8 +400,8 @@ def story_part2(data):
     s += table(["Statek", "Prędkość", "Zespoły", "Koszt dobowy"],
                [["Baltic Hawk", "12 węzłów", "2", "45 000 PLN"], ["North Star", "10 węzłów", "1", "32 000 PLN"],
                 ["Sea Falcon", "14 węzłów", "2", "58 000 PLN"]], [0.3, 0.22, 0.2, 0.28])
-    s.append(P("Węzeł to 1 mila morska na godzinę, czyli ok. 1,852 km/h. Liczba zespołów jest informacją o statku "
-               "i nie wpływa jeszcze na plan.", CAPTION))
+    s.append(P("Węzeł to 1 mila morska na godzinę, czyli ok. 1,852 km/h. Jeden zespół pracuje najwyżej 12 h w "
+               "każdych 24 h, więc North Star nie podejmie operacji dłuższej niż 12 h.", CAPTION))
     s.append(P("<b>Port bazowy</b> — wszystkie statki wypływają i wracają do Ustki (54,580°N, 16,860°E). Stąd "
                "liczona jest odległość i czas dojazdu."))
 
@@ -424,7 +427,8 @@ def story_part2(data):
                "zmieścić się w jednym oknie pogodowym. Po powrocie statek może zacząć następną, jeśli okno jeszcze "
                "trwa."))
     s += picture(str(IMG / "operacja.png"), "Rys. 2 — Struktura czasowa jednej operacji serwisowej.", 0.9)
-    s.append(P("<b>Koszt operacji</b> = liczba dni pracy (zaokrąglona w górę) × stawka dobowa statku."))
+    s.append(P("<b>Koszt</b> = liczba dni, w których statek pracował × jego stawka dobowa. Dwie naprawy jednego "
+               "dnia to jedna dniówka, dlatego opłaca się je łączyć."))
     s.append(P("<b>Krzywa mocy</b> — turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a "
                "powyżej 25 m/s się wyłącza. Wiatr z danych (10 m nad morzem) jest przeliczany na wysokość piasty "
                "(ok. 140 m), gdzie wieje ok. 1,34 raza mocniej."))
@@ -489,13 +493,12 @@ def story_part3():
         ["Liczba usterek (domyślnie " + str(DEFAULT_FAULTS) + ")", "10–80", "usterki w symulacji jednorazowej"],
         ["Próg Hs [m]", "0,5–3,0", "maksymalna wysokość fali"],
         ["Próg wiatru [m/s]", "5–20", "maksymalna prędkość wiatru"],
-        ["Dzień pracy = 8h", "tak/nie", "koszt liczony wg dni 8- albo 24-godzinnych"],
         ["Pogoda", "lista", "losowa albo rzeczywista z wybranego miesiąca 2024"],
         ["Tryb wysoki kontrast", "tak/nie", "wyraźniejsza mapa na projektorze"],
         ["Szybkość animacji [kl/s]", "1–20", "tempo animacji statku"],
         [f"Cena energii [PLN/MWh] (domyślnie {PRICE})", "200–1000", "wycena utraconej energii"],
         ["Start symulacji", "przycisk", "układa plan i pokazuje wyniki"]], [0.34, 0.16, 0.5])
-    s.append(P("Po zmianie usterek, progów, pogody lub dnia pracy kliknij ponownie „Start symulacji”. Cena energii "
+    s.append(P("Po zmianie usterek, progów lub pogody kliknij ponownie „Start symulacji”. Cena energii "
                "przelicza kwoty od razu (porównanie z solverem uruchom jeszcze raz).", NOTE))
 
     s += chapter("12. Zakładka „Symulacja jednorazowa”")
@@ -503,7 +506,7 @@ def story_part3():
     s += table(["Wskaźnik", "Znaczenie"], [
         ["Zaplanowane naprawy", "usterki z przydzielonym statkiem i terminem"],
         ["Niezaplanowane", "usterki, których nie udało się zmieścić"],
-        ["Szac. koszt [PLN]", "koszt wszystkich operacji statków"],
+        ["Szac. koszt [PLN]", "dniówki wszystkich statków"],
         ["Utracona energia [MWh]", "prąd niewyprodukowany w czasie przestojów (14 dni)"],
         ["Strata energii [PLN]", "utracona energia × cena"],
         ["Koszt + strata [PLN]", "łączny rachunek"]], [0.35, 0.65])
@@ -511,6 +514,7 @@ def story_part3():
     s += bullets("Ikony wiatraków — turbiny z usterkami; ikona portu — Ustka; czerwony punkt — wybrana turbina.",
                  "Po wybraniu usterki z listy widać odległość, czas tranzytu i status pogodowy.",
                  "„▶ Start animacji” wysyła statek w rejs tam i z powrotem, „■ Stop animacji” go zatrzymuje.")
+    s.append(CondPageBreak(90 * mm))
     s += section("12.3 Wykres Gantta i tabela")
     s += picture(str(IMG / "gantt.png"), "Rys. 5 — Przykładowy wykres Gantta: oś X to czas [h], oś Y to usterka, "
                  "kolor to statek.", 0.8)
@@ -534,7 +538,7 @@ def story_part3():
         ["Liczba dni symulacji", "7–30", "długość horyzontu"],
         ["Liczba usterek (cały horyzont)", "20–300", "ile usterek napłynie"],
         ["Liczba statków w flocie", "1–6", "rozmiar floty"]], [0.4, 0.15, 0.45])
-    s.append(P("Progi, pogoda, dzień pracy i cena energii z górnego panelu obowiązują także tutaj. Wyniki: "
+    s.append(P("Progi, pogoda i cena energii z górnego panelu obowiązują także tutaj. Wyniki: "
                "rozwiązane naprawy, backlog na koniec, koszt, utracona energia i jej wartość, wykresy backlogu, "
                "nowych i rozwiązanych usterek oraz kosztu skumulowanego, Gantt i dziennik dzień po dniu."))
 
@@ -545,7 +549,8 @@ def story_part3():
         ["brak okna pogodowego", "żadne okno nie spełnia progów", "inny okres; progi tylko w granicach BHP"],
         ["zgłoszona po ostatnim oknie", "usterka przyszła za późno", "dłuższy horyzont"],
         ["okna za krótkie", "dojazd, naprawa i powrót się nie mieszczą", "szybszy statek"],
-        ["statki zajęte", "okno pasuje, ale flota pracuje gdzie indziej", "dodatkowy statek"]], [0.3, 0.4, 0.3])
+        ["statki zajęte", "okno pasuje, ale flota pracuje lub odpoczywa", "dodatkowy statek"],
+        ["za długa dla załogi", "operacja trwa dłużej niż dobowy czas pracy", "statek z dwoma zespołami"]], [0.3, 0.4, 0.3])
     s += section("14.2 Najpierw zgadnij, potem sprawdź")
     s.append(P("Wybierz zmianę (wyższy lub niższy próg Hs, wyższy próg wiatru, dodatkowy statek), zgadnij, czy "
                "liczba napraw wzrośnie, i sprawdź. Program naprawdę przelicza plan i pokazuje różnicę w naprawach, "
@@ -587,8 +592,9 @@ def story_part4():
     s += section("16.2 Solver optymalny (planner/optimizer.py)")
     s += bullets(f"Buduje wszystkie wykonalne operacje (usterka, okno, statek, godzina startu co {SOLVER_START_STEP_H} h) "
                  "i dodaje operacje z planu heurystyki.",
-                 "Każda operacja to zmienna 0/1. Ograniczenia: statek nie może robić dwóch rzeczy naraz, usterka "
-                 "dostaje najwyżej jeden przydział.",
+                 "Każda operacja to zmienna 0/1, a każdy dzień pracy statku to osobna zmienna z jego stawką.",
+                 "Ograniczenia: statek nie może robić dwóch rzeczy naraz, jeden zespół ma najwyżej 12 h w 24 h, "
+                 "usterka dostaje najwyżej jeden przydział.",
                  "Najpierw maksymalizuje liczbę napraw ważoną pilnością (priorytet 1 = 3, 2 = 2, 3 = 1), potem "
                  "minimalizuje koszt statków razem z wartością utraconej energii.",
                  f"Limit: {SOLVER_TIME_LIMIT_S:g} s i {SOLVER_MAX_FAULTS} usterek. Gdy nie zdąży znaleźć nic lepszego, "
@@ -599,8 +605,8 @@ def story_part4():
                  "Zatwierdza naprawy zaczynające się dziś; późniejsze wracają do backlogu i mogą być przeplanowane.",
                  "Zapisuje dla każdego dnia: nowe i rozwiązane usterki, backlog i koszt.")
     s += chapter("17. Uproszczenia modelu — warto je znać")
-    s += bullets("Załoga nie ma limitu czasu pracy ani odpoczynku; statek może pracować całe okno.",
-                 "Każda operacja jest płatna osobno: dwie naprawy jednego dnia to dwie dniówki.",
+    s += bullets("Załogi ograniczone są tylko limitem godzin; nie ma nadgodzin, urlopów ani zmian nocnych.",
+                 "Stawka dobowa jest taka sama niezależnie od liczby przepracowanych godzin.",
                  "Cena energii jest stała i przyjęta do ćwiczeń.",
                  "Pogoda z danych to wartość modelu dla obszaru ok. 5 km, nie pomiar z boi.",
                  "Strata dla niezaplanowanych usterek kończy się na końcu horyzontu, więc jest zaniżona.")
