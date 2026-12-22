@@ -8,7 +8,7 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
-from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels
+from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, total_lost_energy_mwh
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
@@ -298,10 +298,19 @@ with tab1:
         st.subheader("📊 KPI – Kluczowe wskaźniki")
         planned = int(df["start"].notna().sum())
         unplanned = int(df["start"].isna().sum())
-        col_k1, col_k2, col_k3 = st.columns(3)
+        lost_mwh = total_lost_energy_mwh(
+            faults, df.to_dict("records"), max(w.end for w in windows)
+        )
+        col_k1, col_k2, col_k3, col_k4 = st.columns(4)
         col_k1.metric("Zaplanowane naprawy", planned)
         col_k2.metric("Niezaplanowane", unplanned)
         col_k3.metric("Szac. koszt [PLN]", f"{tot_cost:,.0f}")
+        col_k4.metric(
+            "Utracona energia [MWh]",
+            f"{lost_mwh:,.0f}",
+            help="Moc turbiny × współczynnik wykorzystania 0,45 × czas przestoju "
+            "od zgłoszenia do końca naprawy. Usterki niezaplanowane liczone do końca horyzontu.",
+        )
 
         st.markdown("---")
 
@@ -692,6 +701,9 @@ with tab2:
         )
         roll_progress.empty()
         st.session_state.rolling_data = (snapshots, df_committed)
+        st.session_state.rolling_mwh = total_lost_energy_mwh(
+            f2, df_committed.to_dict("records"), roll_horizon_days * 24
+        )
         logger.info(
             "Rolling simulation run: horizon_days=%s total_faults=%s fleet_size=%s",
             roll_horizon_days, roll_total_faults, roll_fleet_size,
@@ -702,10 +714,12 @@ with tab2:
         df_snap = snapshots_to_dataframe(snapshots)
 
         st.subheader("📊 KPI – Symulacja wielodniowa")
-        k1, k2, k3 = st.columns(3)
+        k1, k2, k3, k4 = st.columns(4)
         k1.metric("Rozwiązane naprawy", int(df_snap["resolved_today"].sum()))
         k2.metric("Backlog na koniec horyzontu", int(df_snap["backlog_after"].iloc[-1]))
         k3.metric("Łączny koszt [PLN]", f"{df_snap['cumulative_cost'].iloc[-1]:,.0f}")
+        if st.session_state.get("rolling_mwh") is not None:
+            k4.metric("Utracona energia [MWh]", f"{st.session_state.rolling_mwh:,.0f}")
 
         st.markdown("---")
 

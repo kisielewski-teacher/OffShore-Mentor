@@ -17,6 +17,7 @@ class Fault:
     priority: int
     lat: float
     lon: float
+    power_mw: float = 12.0  # moc znamionowa turbiny [MW]
 
 
 @dataclass
@@ -185,6 +186,37 @@ def plan_repairs(
             )
 
     return schedule, total_cost
+
+
+# ------------------------------
+#   STRACONA ENERGIA
+# ------------------------------
+
+# Średni współczynnik wykorzystania mocy farmy offshore na Bałtyku (uproszczenie:
+# turbina nie produkuje przy pełnej mocy znamionowej przez cały przestój).
+CAPACITY_FACTOR = 0.45
+
+
+def lost_energy_mwh(fault: Fault, row: Optional[Dict], horizon_h: int) -> float:
+    """Energia [MWh] niewyprodukowana przez turbinę z usterką.
+
+    Przestój trwa od zgłoszenia do końca naprawy (bez powrotu statku do portu).
+    Dla usterki niezaplanowanej (`row` pusty lub `start is None`) liczymy do
+    końca horyzontu, więc to dolne oszacowanie straty.
+    """
+    if row is None or row.get("start") is None:
+        repaired_at = horizon_h
+    else:
+        return_h = (row["end"] - row["start"] - fault.repair_hours) // 2
+        repaired_at = row["end"] - return_h
+    downtime_h = max(0, repaired_at - fault.reported_h)
+    return fault.power_mw * CAPACITY_FACTOR * downtime_h
+
+
+def total_lost_energy_mwh(faults: List[Fault], schedule: List[Dict], horizon_h: int) -> float:
+    """Suma strat energii [MWh] dla wszystkich usterek względem harmonogramu."""
+    rows = {r["fault_id"]: r for r in schedule}
+    return sum(lost_energy_mwh(f, rows.get(f.fault_id), horizon_h) for f in faults)
 
 
 # ------------------------------

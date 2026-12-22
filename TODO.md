@@ -8,9 +8,7 @@ Ostatnia aktualizacja: 2026-09-27 (wersja release bez okna konsoli + logowanie/d
 
 ## Do zrobienia — konkurs HH (zakres prac i podział: Wodziński = interfejs i wdrożenie, Duras = logika i dane, Piekarski = edukacja i opis)
 
-- [ ] Publiczne repozytorium na GitHubie (wymóg pkt 19 konkursu): `kisielewski-teacher/OffShore-Mentor` jest prywatne, a wszystkie 12 commitów ma autora „Auto Commit”. Założyć repozytorium zespołu, tak aby uczniowie byli autorami commitów (własne `user.name` i `user.email` każdego ucznia). Przed upublicznieniem sprawdzić historię pod kątem danych poufnych.
-- [ ] Wspólna lista zadań (GitHub Issues) dla zespołu. Przed przerwą świąteczną każdy uczeń ma wiedzieć, co robi po 4.01.
-- [ ] Wskaźnik MWh straconej energii (Duras): dodać do `Fault` pole `power_mw` (moc turbiny) i do KPI wskaźnik MW × godziny postoju od zgłoszenia do końca naprawy (opcjonalnie cena energii → strata w PLN). Dopisać testy własności (brak `NaN`, wartość nieujemna, monotoniczność względem czasu postoju). Dziś KPI liczy tylko koszt w PLN i liczbę napraw.
+- [ ] Wskaźnik MWh (zrobiony w `planner/plan.py` i KPI): ulepszyć model — losować moc turbin (dziś stałe 12 MW), uzależnić produkcję od prędkości wiatru zamiast stałego współczynnika 0,45 (po dodaniu realnych danych pogodowych), dodać cenę energii i stratę w PLN, uwzględnić MWh w solverze optymalnym i w porównaniu z heurystyką.
 - [ ] Tryb nauki „Mentor” (Piekarski): w kodzie jest tylko nazwa w tytule. Dodać tryb edukacyjny: wskazówki, zadania dla ucznia, pytania kontrolne z wyjaśnieniem wyniku (np. dlaczego heurystyka traci względem optimum).
 - [ ] Scenariusz na realnych danych pogodowych (Duras): `gen_windows` w `planner/plan.py` losuje Hs (0,3–1,4 m) i wiatr (3–14 m/s). Dodać wczytanie danych historycznych (np. ERA5 lub Open-Meteo dla Bałtyku) do listy `Window` i wybór scenariusza w interfejsie. Zapisać w repozytorium plik z danymi, żeby aplikacja działała offline. Sprawdzić licencję źródła danych.
 - [ ] Opcjonalny moduł AI (bonus 0–2 pkt): zdecydować, czy się opłaca. Pomysł: komentarz „mentora” do wyniku symulacji. Wymaga klucza API przez zmienną środowiskową i obsługi braku sieci. Aplikacja ma działać także bez modułu.
@@ -40,7 +38,7 @@ Ostatnia aktualizacja: 2026-09-27 (wersja release bez okna konsoli + logowanie/d
 
 ## Do zrobienia — instalator / dystrybucja
 
-- [ ] Repozytorium `kisielewski-teacher/OffShore-Mentor` jest **prywatne** — link z `instaluj.bat` zadziała u odbiorców dopiero po zmianie na publiczne (albo użyć wydania/hostingu pliku ZIP). Przed upublicznieniem sprawdzić, czy w historii nie ma danych poufnych.
+- [ ] Repozytorium `kisielewski-teacher/OffShore-Mentor` jest **publiczne** (sprawdzone 2026-12-22), więc link z `instaluj.bat` działa. Sprawdzić, czy w historii nie ma danych poufnych, bo jest już widoczna dla wszystkich.
 - [ ] `instaluj.bat` pobiera gałąź `master`; po ustabilizowaniu przejść na tagowane wydania (GitHub Releases), żeby odbiorcy nie dostawali niedokończonych zmian.
 - [ ] Przetestować `uruchom.bat` na komputerach uczniów z różnymi wersjami Pythona (3.10–3.14, 32-bit, Microsoft Store); gdy `requirements.txt` zostanie zaktualizowany, sprawdzić, czy nowe wersje mają gotowe pakiety (wheels) dla wszystkich obsługiwanych wersji Pythona.
 - [ ] Zaktualizować dokumentację (`PODRECZNIK_UCZNIA.pdf` rozdz. 10–11, `INSTRUKCJA.md` rozdz. 3–4, `README.md`): instalacja przez `instaluj.bat` (link do wydania), skrót "OffShore Mentor" na pulpicie, automatyczna instalacja Pythona 3.12 i wymóg 64-bitowego Pythona 3.10–3.14. Po aktualizacji wysłać uczniom nową wersję podręcznika.
