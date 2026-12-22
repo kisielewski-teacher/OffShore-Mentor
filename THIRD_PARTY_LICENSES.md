@@ -27,6 +27,13 @@ realizuje).
 | [pytest](https://pytest.org) | 9.1.1 | MIT | Tylko testy |
 | [hypothesis](https://hypothesis.works) | 6.168.0 | MPL-2.0 | Tylko testy property-based. MPL-2.0 jest copyleftem plikowym — dotyczyłby tylko modyfikacji plików samej biblioteki hypothesis, których projekt nie modyfikuje. Ponieważ narzędzie to nie trafia do dystrybuowanego produktu, nie nakłada żadnych zobowiązań na kod aplikacji |
 
+## Pakiet opcjonalny (Mentor AI)
+
+`anthropic` 2.24.0 (`requirements-ai.txt`, Apache-2.0) — oficjalny SDK do API
+Claude. Instalowany tylko na życzenie; aplikacja działa bez niego. Zależności
+tranzytywne nie były osobno audytowane — przed dystrybucją z wbudowanym SDK
+sprawdzić ich licencje (`pip-licenses`).
+
 ## Dane pogodowe
 
 Plik `data/pogoda_baltyk_2024.csv` zawiera godzinowe dane Hs i wiatru 10 m dla

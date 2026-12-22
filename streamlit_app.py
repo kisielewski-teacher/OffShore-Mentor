@@ -9,6 +9,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, total_lost_energy_mwh
+from planner.ai_mentor import SimulationSummary, ai_available, ask_ai_mentor
 from planner.mentor import EXPERIMENTS, diagnose_unplanned, run_experiment, summarize_reasons
 from planner.weather import available_scenarios, load_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
@@ -316,6 +317,7 @@ with tab1:
             "weather": weather_choice,
         }
         st.session_state.mentor_result = None
+        st.session_state.ai_answer = None
 
     # If simulation already stored in session state, use it so animation survives reruns
     if st.session_state.sim_data is not None:
@@ -828,6 +830,7 @@ with tab3:
         st.markdown("### 1. Dlaczego niektóre naprawy się nie udały?")
         faults_by_id = {f.fault_id: f for f in m_faults}
         unplanned_ids = m_df.loc[m_df["start"].isna(), "fault_id"].tolist()
+        counts = {}
         if not unplanned_ids:
             st.success("Wszystkie usterki zostały zaplanowane. Spróbuj trudniejszych warunków: mniej statków, niższe progi albo zimowy miesiąc.")
         else:
@@ -890,6 +893,28 @@ with tab3:
                 st.caption("Ostrzejszy próg to większe bezpieczeństwo załóg, ale mniej godzin na pracę. Zwykle płaci się za to większymi stratami energii.")
             else:
                 st.caption("Łagodniejszy próg daje więcej okien pracy, ale zwiększa ryzyko dla załóg. W prawdziwej eksploatacji progi wynikają z przepisów BHP, więc nie można ich obniżać dla wyniku.")
+
+        st.markdown("### 3. Zapytaj mentora AI (opcjonalnie)")
+        if not ai_available():
+            st.caption("Mentor AI jest wyłączony. Aby go włączyć: `pip install -r requirements-ai.txt` i ustaw zmienną `ANTHROPIC_API_KEY`. Reszta aplikacji działa bez niego.")
+        else:
+            st.caption("Po kliknięciu do Anthropic API trafiają tylko liczby z tej symulacji i Twoje pytanie. Nie wpisuj w pytaniu danych osobowych. Mentor odpowiada pytaniem naprowadzającym, nie gotowym rozwiązaniem.")
+            ai_question = st.text_input("Twoje pytanie", max_chars=500, key="ai_question",
+                                        placeholder="np. Dlaczego tyle napraw się nie udało?")
+            if st.button("Zapytaj mentora AI", key="ai_ask"):
+                _planned = int(m_df["start"].notna().sum())
+                with st.spinner("Mentor AI myśli..."):
+                    st.session_state.ai_answer = ask_ai_mentor(
+                        SimulationSummary(
+                            n_faults=len(m_faults), planned=_planned, unplanned=len(m_faults) - _planned,
+                            cost_pln=m_cost, lost_mwh=total_lost_energy_mwh(m_faults, m_df.to_dict("records"), 14 * 24),
+                            hs_thr=p["hs_thr"], wind_thr=p["wind_thr"], n_vessels=len(m_vessels),
+                            weather=p["weather"], reasons=counts,
+                        ),
+                        ai_question,
+                    )
+            if st.session_state.get("ai_answer"):
+                st.info(st.session_state.ai_answer)
 
         with st.expander("📖 Słowniczek"):
             st.markdown(
