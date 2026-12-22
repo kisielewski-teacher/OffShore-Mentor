@@ -14,7 +14,7 @@ from planner.plan import (
     total_lost_energy_mwh,
 )
 from tests._helpers import assert_schedule_invariants
-from tests.test_planner import assert_crew_rest
+from tests.test_planner import SPREAD_WINDOWS, _crew_vessel, _seq_fault, assert_crew_rest
 
 
 def test_single_fault_single_window_single_vessel_is_optimal_and_matches_formula():
@@ -286,3 +286,19 @@ def test_solver_plans_keep_crew_rest_on_real_data(seed):
         energy_price_pln_mwh=500.0, horizon_h=336,
     )
     assert_crew_rest(schedule, vessels)
+
+
+def test_solver_keeps_48_hour_week_of_single_team():
+    faults = [_seq_fault(f"F{i}") for i in range(10)]
+    vessels = [_crew_vessel(1)]
+    sched, _, _ = solve_optimal_schedule(faults, [Window("W", 0, 168, 0.5, 5.0)], vessels)
+    assert sum(r["start"] is not None for r in sched) == 8
+    assert_crew_rest(sched, vessels)
+
+
+def test_solver_keeps_weekly_rest_of_single_team():
+    faults = [_seq_fault(f"F{i}") for i in range(6)]
+    vessels = [_crew_vessel(1)]
+    sched, _, _ = solve_optimal_schedule(faults, SPREAD_WINDOWS, vessels)
+    assert sum(r["start"] is not None for r in sched) == 5
+    assert_crew_rest(sched, vessels)

@@ -638,7 +638,7 @@ with tab1:
         st.caption(
             "Koszt dnia pracy statku jest wpisany przy pierwszej naprawie tego dnia (kolejne mają 0). "
             "Jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku; statek z dwoma zespołami może pracować całą dobę. "
-            "Program nie pilnuje odpoczynku tygodniowego (35 h) ani średnio 48 h pracy w tygodniu, więc jeden zespół może pracować codziennie przez całą symulację."
+            "Jeden zespół w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; przy dwóch zespołach reguły tygodniowe nie są sprawdzane."
         )
         st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
 
@@ -992,7 +992,7 @@ with tab3:
                 "- **Hs** – znacząca wysokość fali; powyżej progu statek nie może bezpiecznie przekazać załogi na turbinę.\n"
                 "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
                 "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
-                "- **Zespół** – ekipa techników; jeden pracuje najwyżej 12 h na dobę i ma 11 h nieprzerwanego odpoczynku, dwa mogą się zmieniać całą dobę.\n"
+                "- **Zespół** – ekipa techników; jeden pracuje najwyżej 12 h na dobę i ma 11 h nieprzerwanego odpoczynku, w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; dwa mogą się zmieniać całą dobę.\n"
                 "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
                 "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc turbiny × krzywa mocy przy danym wietrze, godzina po godzinie).\n"
                 "- **Krzywa mocy** – turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza.\n"

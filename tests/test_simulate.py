@@ -3,6 +3,7 @@ import pytest
 from planner.plan import gen_faults, gen_vessels, gen_windows
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from tests._helpers import assert_no_vessel_overlap
+from tests.test_planner import assert_crew_rest
 
 
 # ------------------------------
@@ -150,3 +151,11 @@ def test_rolling_cost_is_one_rate_per_vessel_day():
     days = {(r.vessel_id, h // 24) for r in df.itertuples() for h in range(int(r.start), int(r.end))}
     assert snapshots[-1].cumulative_cost == sum(rate[v] for v, _ in days)
     assert df["cost_pln"].sum() == snapshots[-1].cumulative_cost
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_rolling_month_keeps_crew_rest(seed):
+    vessels = gen_vessels()
+    faults = gen_faults(n=80, seed=seed, arrival_horizon_h=720)
+    _, df = run_rolling_simulation(faults, gen_windows(30, seed=seed), vessels, 30)
+    assert_crew_rest(df.to_dict("records"), vessels)

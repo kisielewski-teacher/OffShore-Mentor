@@ -545,10 +545,59 @@ def assert_crew_rest(schedule, vessels):
                 first = a
             last = b
             assert last - first <= 13, spans
+        busy = {h for a, b in spans for h in range(a, b)}
+        for week in {h // 168 for h in busy}:
+            hours = range(week * 168, week * 168 + 168)
+            assert sum(h in busy for h in hours) <= 48, spans
+            free = "".join("x" if h in busy else "." for h in hours)
+            assert max(map(len, free.split("x"))) >= 35, spans
 
 
 @pytest.mark.parametrize("seed", range(5))
 def test_real_plans_keep_crew_rest(seed):
     vessels = gen_vessels()
     sched, _ = plan_repairs(gen_faults(n=60, seed=seed), gen_windows(14, seed=seed), vessels)
+    assert_crew_rest(sched, vessels)
+
+
+# ------------------------------
+#   Tydzień załogi: 48 h pracy i 35 h wolnego (jeden zespół)
+# ------------------------------
+
+# operacja = 1 + 4 + 1 = 6 h; wąskie okna co 30 h nie zostawiają 35 h przerwy
+SPREAD_WINDOWS = [Window(f"W{i}", h, h + 6, 0.5, 5.0) for i, h in enumerate((0, 30, 60, 90, 120, 144))]
+
+
+def test_single_team_works_at_most_48_hours_a_week():
+    faults = [_seq_fault(f"F{i}") for i in range(9)]
+    sched, _ = plan_repairs(faults, [Window("W", 0, 336, 0.5, 5.0)], [_crew_vessel(1)])
+    starts = sorted(r["start"] for r in sched)
+    assert starts[7] < 168 and starts[8] == 168
+
+
+def test_single_team_keeps_35_free_hours_every_week():
+    usage = {"V": [1 if h < 114 and h % 36 < 6 else 0 for h in range(337)]}
+    sched, _ = plan_repairs(
+        [_seq_fault("A", reported_h=140)], [Window("W", 0, 336, 0.5, 5.0)], [_crew_vessel(1)], usage=usage
+    )
+    assert sched[0]["start"] == 149
+
+
+def test_spread_work_leaves_one_repair_out_for_the_weekly_rest():
+    faults = [_seq_fault(f"F{i}") for i in range(6)]
+    sched, _ = plan_repairs(faults, SPREAD_WINDOWS, [_crew_vessel(1)])
+    assert sum(r["start"] is not None for r in sched) == 5
+
+
+def test_two_teams_have_no_weekly_limit():
+    faults = [_seq_fault(f"F{i}") for i in range(9)]
+    sched, _ = plan_repairs(faults, [Window("W", 0, 168, 0.5, 5.0)], [_crew_vessel(2)])
+    assert max(r["start"] for r in sched) == 48
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_month_long_plans_keep_weekly_rest(seed):
+    vessels = gen_vessels()
+    faults = gen_faults(n=80, seed=seed, arrival_horizon_h=720)
+    sched, _ = plan_repairs(faults, gen_windows(30, seed=seed), vessels)
     assert_crew_rest(sched, vessels)

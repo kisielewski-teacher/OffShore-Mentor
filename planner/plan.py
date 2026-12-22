@@ -76,6 +76,11 @@ TEAM_HOURS_PER_DAY = 12
 # Przerwa krótsza niż tyle godzin nie jest odpoczynkiem: praca rozdzielona takimi
 # przerwami musi się zmieścić w zmianie o długości 24 - REST_HOURS.
 REST_HOURS = 11
+# Jeden zespół w każdym tygodniu (168 h liczonych od godziny 0 planu) pracuje
+# najwyżej WEEK_WORK_HOURS i ma WEEK_REST_HOURS wolnego bez przerwy.
+WEEK_HOURS = 168
+WEEK_WORK_HOURS = 48
+WEEK_REST_HOURS = 35
 
 
 def daily_hour_limit(vessel: Vessel) -> int:
@@ -115,13 +120,31 @@ def _keeps_rest(busy: Sequence[int], start: int, end: int, limit: int) -> bool:
     return total <= limit
 
 
+def _keeps_week(busy: Sequence[int], start: int, end: int) -> bool:
+    """Czy po dołożeniu pracy w [start, end) każdy dotknięty tydzień ma limit
+    godzin i nieprzerwany odpoczynek tygodniowy.
+    """
+    for week in range(start // WEEK_HOURS, (end - 1) // WEEK_HOURS + 1):
+        total = run = longest = 0
+        for h in range(week * WEEK_HOURS, (week + 1) * WEEK_HOURS):
+            if start <= h < end or (h < len(busy) and busy[h]):
+                total += 1
+                run = 0
+            else:
+                run += 1
+                longest = max(longest, run)
+        if total > WEEK_WORK_HOURS or longest < WEEK_REST_HOURS:
+            return False
+    return True
+
+
 def earliest_free_start(
     busy: Sequence[int], earliest: int, duration: int, latest_end: int, limit: int = 24
 ) -> Optional[int]:
     """Pierwsza godzina >= `earliest`, od której statek jest wolny przez
     `duration` godzin i kończy najpóźniej w `latest_end`; None, gdy takiej nie ma.
     Przy `limit` < 24 (jeden zespół) pilnuje też `limit` godzin pracy w każdych
-    24 h i `REST_HOURS` nieprzerwanego odpoczynku.
+    24 h, `REST_HOURS` nieprzerwanego odpoczynku oraz reguł tygodniowych.
     Godziny poza tablicą `busy` są wolne.
     """
     if duration > limit and limit < 24:
@@ -133,7 +156,8 @@ def earliest_free_start(
                 start = h + 1
                 break
         else:
-            if limit >= 24 or _keeps_rest(busy, start, start + duration, limit):
+            end = start + duration
+            if limit >= 24 or (_keeps_rest(busy, start, end, limit) and _keeps_week(busy, start, end)):
                 return start
             start += 1
     return None

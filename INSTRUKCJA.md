@@ -193,7 +193,7 @@ Po uruchomieniu symulacji pojawiają się trzy metryki:
 | --- | --- |
 | **Zaplanowane naprawy** | Liczba usterek, do których udało się przydzielić statek i okno pogodowe |
 | **Niezaplanowane** | Usterki, które nie mieszczą się w żadnym dostępnym oknie (np. zbyt surowe progi) |
-| **Szac. koszt [PLN]** | Łączny koszt statków: jedna stawka dobowa za każdy dzień pracy statku (jeden zespół pracuje najwyżej 12 h w 24 h i ma 11 h nieprzerwanego odpoczynku; odpoczynek tygodniowy nie jest sprawdzany) |
+| **Szac. koszt [PLN]** | Łączny koszt statków: jedna stawka dobowa za każdy dzień pracy statku (jeden zespół pracuje najwyżej 12 h w 24 h i ma 11 h nieprzerwanego odpoczynku, a w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy) |
 
 ---
 

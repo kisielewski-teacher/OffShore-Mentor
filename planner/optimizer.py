@@ -18,6 +18,9 @@ import pulp
 
 from planner.plan import (
     REST_HOURS,
+    WEEK_HOURS,
+    WEEK_REST_HOURS,
+    WEEK_WORK_HOURS,
     Fault,
     Vessel,
     Window,
@@ -133,6 +136,28 @@ def _add_rest_constraints(prob: "pulp.LpProblem", vid: str, busy: Dict) -> None:
             if last in busy:
                 between = pulp.lpSum(rest[t] for t in range(first + 1, last - REST_HOURS + 1) if t in rest)
                 prob += busy[first] + busy[last] <= 1 + between
+
+
+def _add_week_constraints(prob: "pulp.LpProblem", vid: str, busy: Dict) -> None:
+    """W każdym tygodniu najwyżej `WEEK_WORK_HOURS` pracy i przynajmniej jeden
+    wolny blok `WEEK_REST_HOURS` godzin.
+    """
+    for week in sorted({h // WEEK_HOURS for h in busy}):
+        first = week * WEEK_HOURS
+        hours = [h for h in range(first, first + WEEK_HOURS) if h in busy]
+        if len(hours) > WEEK_WORK_HOURS:
+            prob += pulp.lpSum(busy[h] for h in hours) <= WEEK_WORK_HOURS
+        blocks = [range(t, t + WEEK_REST_HOURS) for t in range(first, first + WEEK_HOURS - WEEK_REST_HOURS + 1)]
+        if any(not any(h in busy for h in block) for block in blocks):
+            continue  # jest blok, w którym i tak nie da się pracować
+        free = []
+        for block in blocks:
+            z = prob.add_variable(f"w_{vid}_{block.start}", lowBound=0, upBound=1)
+            for h in block:
+                if h in busy:
+                    prob += z + busy[h] <= 1
+            free.append(z)
+        prob += pulp.lpSum(free) >= 1
 
 
 def solve_optimal_schedule(
@@ -269,7 +294,7 @@ def solve_optimal_schedule(
     # Ograniczenie zajętości statku: godzinowe, analogicznie do `usage` w
     # plan_repairs, żeby uniknąć O(kandydaci^2) ograniczeń parami. Zajęta godzina
     # wymaga opłaconego dnia (y), a jeden zespół ma limit godzin w każdych 24 h
-    # i przerwę co najmniej REST_HOURS między zmianami.
+    # i przerwę co najmniej REST_HOURS między zmianami oraz reguły tygodniowe.
     by_vessel_hour: Dict[Tuple[str, int], List[int]] = {}
     for i, c in enumerate(candidates):
         for h in range(c["start"], c["end"]):
@@ -293,7 +318,9 @@ def solve_optimal_schedule(
             if len(window) > limit:
                 prob += pulp.lpSum(window) <= limit
         if limit < 24 and hours:
-            _add_rest_constraints(prob, vid, {h: busy[(vid, h)] for h in hours})
+            crew = {h: busy[(vid, h)] for h in hours}
+            _add_rest_constraints(prob, vid, crew)
+            _add_week_constraints(prob, vid, crew)
 
     cost_term = pulp.lpSum(values[i] * x[i] for i in range(len(candidates)))
     urgency_term = pulp.lpSum(
