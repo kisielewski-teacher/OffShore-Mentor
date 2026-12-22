@@ -46,3 +46,35 @@ def test_app_simulation_survives_a_second_rerun():
 
     at.run(timeout=30)
     assert not at.exception
+
+
+def _select_weather(at, label_part):
+    box = next(s for s in at.selectbox if s.label == "Pogoda")
+    box.set_value(next(o for o in box.options if label_part in o))
+
+
+def test_app_runs_on_real_weather_single_and_rolling():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    _select_weather(at, "Lipiec")
+    at.run(timeout=30)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert not at.exception
+    assert "Utracona energia [MWh]" in {m.label for m in at.metric}
+
+    next(b for b in at.button if b.label == "Uruchom symulację wielodniową").click().run(timeout=90)
+    assert not at.exception
+    assert at.session_state["rolling_mwh"] >= 0
+
+
+def test_app_survives_real_weather_with_no_good_windows():
+    # bardzo ostre progi + zimowy miesiąc = brak okien; aplikacja ma się nie wywrócić
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    _select_weather(at, "Styczeń")
+    next(s for s in at.slider if s.label == "Próg Hs [m]").set_value(0.5)
+    next(s for s in at.slider if s.label == "Próg wiatru [m/s]").set_value(5.0)
+    at.run(timeout=30)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    assert not at.exception
+    assert next(m for m in at.metric if m.label == "Zaplanowane naprawy").value == "0"

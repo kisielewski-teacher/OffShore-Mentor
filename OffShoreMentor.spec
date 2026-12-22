@@ -5,7 +5,7 @@ a = Analysis(
     ['launcher.py'],
     pathex=[],
     binaries=[],
-    datas=[('assets', 'assets'), ('streamlit_app.py', '.'), ('modules', 'modules'), ('planner', 'planner'), ('viz', 'viz'), ('requirements.txt', '.'), ('LICENSE.txt', '.'), ('THIRD_PARTY_LICENSES.md', '.')],
+    datas=[('assets', 'assets'), ('streamlit_app.py', '.'), ('modules', 'modules'), ('planner', 'planner'), ('data', 'data'), ('viz', 'viz'), ('requirements.txt', '.'), ('LICENSE.txt', '.'), ('THIRD_PARTY_LICENSES.md', '.')],
     hiddenimports=['PIL', 'pydeck', 'streamlit.web.server'],
     hookspath=[],
     hooksconfig={},

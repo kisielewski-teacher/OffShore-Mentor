@@ -9,6 +9,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, total_lost_energy_mwh
+from planner.weather import available_scenarios, load_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
@@ -260,10 +261,28 @@ with col1:
 with col2:
     wind_thr = st.slider("Próg wiatru [m/s]", 5.0, 20.0, 15.0, 0.5)
     workday_8h = st.checkbox("Dzień pracy = 8h (szacunek kosztów)", value=True)
+    _weather_df = load_weather()
+    _scenarios = available_scenarios(_weather_df)
+    weather_choice = st.selectbox(
+        "Pogoda",
+        ["Losowa (syntetyczna)"] + [f"Rzeczywista: {k}" for k in _scenarios],
+        help="Rzeczywiste dane godzinowe Hs i wiatru z Bałtyku (2024, Open-Meteo/ERA5, CC BY 4.0). "
+        "Okna pogodowe powstają z godzin poniżej ustawionych progów.",
+    )
 with col3:
     hi_contrast = st.checkbox("Tryb wysoki kontrast", value=True)
     anim_speed = st.slider("Szybkość animacji [kl/s]", 1, 20, 8)
     run_sim = st.button("Start symulacji")
+
+
+
+def make_windows(horizon_days: int, seed: int = 42):
+    """Okna pogodowe: syntetyczne albo z realnych danych wybranego miesiąca."""
+    if weather_choice.startswith("Rzeczywista: "):
+        start_h = _scenarios[weather_choice.removeprefix("Rzeczywista: ")]
+        return windows_from_weather(_weather_df, start_h, horizon_days, hs_thr, wind_thr)
+    return gen_windows(horizon_days=horizon_days, seed=seed)
+
 
 st.markdown("---")
 
@@ -274,7 +293,7 @@ with tab1:
     if run_sim:
         with st.spinner("🌊 Generuję usterki, okna pogodowe i harmonogram..."):
             faults = gen_faults(n_faults)
-            windows = gen_windows()
+            windows = make_windows(14)
             vessels = gen_vessels()
             logger.info("Simulation started: n_faults=%s, hs_thr=%s, wind_thr=%s", n_faults, hs_thr, wind_thr)
 
@@ -299,7 +318,7 @@ with tab1:
         planned = int(df["start"].notna().sum())
         unplanned = int(df["start"].isna().sum())
         lost_mwh = total_lost_energy_mwh(
-            faults, df.to_dict("records"), max(w.end for w in windows)
+            faults, df.to_dict("records"), 14 * 24
         )
         col_k1, col_k2, col_k3, col_k4 = st.columns(4)
         col_k1.metric("Zaplanowane naprawy", planned)
@@ -683,7 +702,7 @@ with tab2:
 
     if roll_run:
         f2 = gen_faults(n=roll_total_faults, seed=42, arrival_horizon_h=roll_horizon_days * 24)
-        w2 = gen_windows(horizon_days=roll_horizon_days, seed=42)
+        w2 = make_windows(roll_horizon_days)
         v2 = gen_vessels(count=roll_fleet_size)
 
         roll_progress = st.progress(0.0, text=f"🌊 Dzień 0/{roll_horizon_days}...")

@@ -27,6 +27,16 @@ realizuje).
 | [pytest](https://pytest.org) | 9.1.1 | MIT | Tylko testy |
 | [hypothesis](https://hypothesis.works) | 6.168.0 | MPL-2.0 | Tylko testy property-based. MPL-2.0 jest copyleftem plikowym — dotyczyłby tylko modyfikacji plików samej biblioteki hypothesis, których projekt nie modyfikuje. Ponieważ narzędzie to nie trafia do dystrybuowanego produktu, nie nakłada żadnych zobowiązań na kod aplikacji |
 
+## Dane pogodowe
+
+Plik `data/pogoda_baltyk_2024.csv` zawiera godzinowe dane Hs i wiatru 10 m dla
+środka farmy (55,0 N, 16,9 E) za rok 2024, pobrane z Open-Meteo (Marine API
+i Historical Weather API; reanaliza ERA5, Copernicus/ECMWF). Licencja danych:
+CC BY 4.0 — wymagana atrybucja „Weather data by Open-Meteo.com”. Darmowy
+dostęp do API Open-Meteo jest przeznaczony do użytku niekomercyjnego; przed
+sprzedażą aplikacji sprawdzić warunki (plik CSV jest wbudowany w aplikację,
+ale dane pobierano z API).
+
 ## Wniosek prawny (stan na dzień sprawdzenia)
 
 Żadna z bibliotek wykorzystywanych w ścieżce uruchomieniowej (runtime) nie
