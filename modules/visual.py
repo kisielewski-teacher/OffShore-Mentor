@@ -13,6 +13,48 @@ _ICON_ATLAS_WIDTH: int | None = None
 _ICON_ATLAS_MAPPING: dict | None = None
 
 
+ICON_ATLAS_VERSION = "2"  # zmiana wymusza przebudowę zapisanego wcześniej atlasu
+
+
+def _glyph_to_rgba(path):
+    """Ikona z pliku bez przezroczystości -> RGBA 64x64 z przezroczystym tłem.
+
+    Źródłowe pliki to czarne glify na jasnym tle (turbina ma nawet „szachownicę”
+    wypaloną w obrazku), więc kanał alfa powstaje z ciemności pikseli. Glif jest
+    przycinany, wyśrodkowany i skalowany z zachowaniem proporcji.
+    """
+    from PIL import Image
+
+    rgba = Image.open(path).convert("RGBA")  # uwzględnia przezroczystość palety (PNG typu P)
+    white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+    gray = Image.alpha_composite(white, rgba).convert("L")
+    alpha = gray.point(lambda v: 0 if v > 215 else min(255, (215 - v) * 3))
+    box = alpha.point(lambda a: 255 if a > 60 else 0).getbbox()
+    if box:
+        gray, alpha = gray.crop(box), alpha.crop(box)
+    side = max(alpha.size)
+    pad = max(2, side // 16)
+    canvas_a = Image.new("L", (side + 2 * pad, side + 2 * pad), 0)
+    off = (pad + (side - alpha.size[0]) // 2, pad + (side - alpha.size[1]) // 2)
+    canvas_a.paste(alpha, off)
+    canvas_a = canvas_a.resize((64, 64), Image.LANCZOS)
+    out = Image.new("RGBA", (64, 64), (15, 42, 61, 0))  # kolor motywu aplikacji
+    out.putalpha(canvas_a)
+    return out
+
+
+def _atlas_is_current(atlas_path) -> bool:
+    """Atlas bez znacznika wersji (stary, z nieprzezroczystymi kwadratami) jest nieaktualny.
+    Plik, którego nie da się odczytać jako PNG, zostawiamy w spokoju."""
+    try:
+        from PIL import Image
+
+        with Image.open(atlas_path) as im:
+            return im.info.get("atlas_version") == ICON_ATLAS_VERSION
+    except Exception:
+        return True
+
+
 def _ensure_icon_atlas() -> bool:
     """Buduje atlas ikon PNG w static/icons.png z plików w assets/.
 
@@ -23,7 +65,7 @@ def _ensure_icon_atlas() -> bool:
     _STATIC_DIR.mkdir(parents=True, exist_ok=True)
     atlas_path = _STATIC_DIR / "icons.png"
 
-    if atlas_path.exists():
+    if atlas_path.exists() and _atlas_is_current(atlas_path):
         try:
             from PIL import Image
             globals()["_ICON_ATLAS_WIDTH"] = Image.open(atlas_path).size[0]
@@ -46,10 +88,14 @@ def _ensure_icon_atlas() -> bool:
             atlas_img = Image.new("RGBA", (64 * slots, 64), (0, 0, 0, 0))
             mapping = {}
             for idx, (key, path) in enumerate(found):
-                src = Image.open(path).convert("RGBA").resize((64, 64))
+                src = _glyph_to_rgba(path)
                 atlas_img.paste(src, (idx * 64, 0), src)
                 mapping[key] = {"x": idx * 64, "y": 0, "width": 64, "height": 64, "anchorY": 64}
-            atlas_img.save(atlas_path)
+            from PIL.PngImagePlugin import PngInfo
+
+            meta = PngInfo()
+            meta.add_text("atlas_version", ICON_ATLAS_VERSION)
+            atlas_img.save(atlas_path, pnginfo=meta)
             globals()["_ICON_ATLAS_WIDTH"] = 64 * slots
             globals()["_ICON_ATLAS_MAPPING"] = mapping
             logging.getLogger("offshore_app").info(

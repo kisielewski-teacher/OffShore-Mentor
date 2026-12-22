@@ -884,9 +884,10 @@ with tab3:
                 f"Wynik: {truth.lower()} ({b['planned']} → {a['planned']} napraw)."
             )
             c1, c2, c3 = st.columns(3)
-            c1.metric("Zaplanowane naprawy", a["planned"], delta)
-            c2.metric("Koszt [PLN]", f"{a['cost']:,.0f}", f"{a['cost'] - b['cost']:,.0f}", delta_color="inverse")
-            c3.metric("Utracona energia [MWh]", f"{a['lost_mwh']:,.0f}", f"{a['lost_mwh'] - b['lost_mwh']:,.0f}", delta_color="inverse")
+            d_cost, d_mwh = a["cost"] - b["cost"], a["lost_mwh"] - b["lost_mwh"]
+            c1.metric("Zaplanowane naprawy", a["planned"], delta or None)
+            c2.metric("Koszt [PLN]", f"{a['cost']:,.0f}", f"{d_cost:,.0f}" if round(d_cost) else None, delta_color="inverse")
+            c3.metric("Utracona energia [MWh]", f"{a['lost_mwh']:,.0f}", f"{d_mwh:,.0f}" if round(d_mwh) else None, delta_color="inverse")
             if r_key == "extra_vessel":
                 st.caption("Dodatkowy statek zwiększa koszt dzienny floty, ale skraca przestoje turbin. Porównaj, czy zysk z energii pokrywa wydatek.")
             elif r_key == "strict_hs":

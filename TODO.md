@@ -29,12 +29,13 @@ Ostatnia aktualizacja: 2026-09-27 (wersja release bez okna konsoli + logowanie/d
 
 ## Do zrobienia — jakość / utrzymanie
 
+- [ ] Ostrzeżenia w testach: `Image.getdata` jest przestarzałe w Pillow 14 (użyć `get_flattened_data` w `tests/test_visual.py`) i ostrzeżenie o palecie z przezroczystością przy wczytywaniu `assets/statek.png` — przekonwertować źródła ikon do prawdziwego RGBA.
 - [ ] Brak CI (np. GitHub Actions) uruchamiającego `pytest` + `ruff` automatycznie przy każdym push/PR — zalecane przed sprzedażą, aby wyłapywać regresje.
 
 ## Do zrobienia — materiały sprzedażowe
 
 - [ ] Przygotować krótki opis produktu / landing page / cennik (obecny `README.md` i `INSTRUKCJA.md` są dokumentacją techniczną, nie materiałem marketingowym).
-- [ ] Przygotować zrzuty ekranu / demo wideo aplikacji do materiałów sprzedażowych.
+- [ ] Materiały wizualne: zrzuty ekranu są w `zrzuty/` (Edge headless, 1440 px i telefon 390 px; skrypt był jednorazowy — zapisać go w `testy/`, żeby dało się je odtworzyć po zmianach). Do zrobienia: demo wideo, zrzuty z realną pogodą (miesiąc zimowy) i z odpowiedzią mentora AI. W tle mapy jest szara powierzchnia bez kafelków (w trybie headless kafelki CARTO się nie wczytały) — sprawdzić mapę w zwykłej przeglądarce i zrobić nowe zrzuty. Ikony turbin są cienkie i małe na mapie — rozważyć większy rozmiar (`getIconSize`) albo pogrubienie.
 
 ## Do zrobienia — instalator / dystrybucja
 

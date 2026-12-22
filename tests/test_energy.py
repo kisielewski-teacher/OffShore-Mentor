@@ -83,3 +83,22 @@ def test_more_vessels_do_not_increase_loss():
     s3, _ = plan_repairs(faults, windows, gen_vessels(seed=7, count=3))
     h = 14 * 24
     assert total_lost_energy_mwh(faults, s3, h) <= total_lost_energy_mwh(faults, s1, h) + 1e-9
+
+
+def test_nan_start_from_dataframe_counts_as_unscheduled():
+    """Regresja: po przejściu przez DataFrame None staje się NaN; usterka niezaplanowana
+    musi nadal liczyć stratę do końca horyzontu (wcześniej było to 0)."""
+    import pandas as pd
+
+    faults = gen_faults(n=30, seed=42)
+    schedule, _ = plan_repairs(faults, gen_windows(), gen_vessels())
+    assert any(r["start"] is None for r in schedule)
+    from_dicts = total_lost_energy_mwh(faults, schedule, 14 * 24)
+    from_frame = total_lost_energy_mwh(faults, pd.DataFrame(schedule).to_dict("records"), 14 * 24)
+    assert from_frame == pytest.approx(from_dicts)
+
+
+def test_single_nan_row():
+    f = _fault(reported_h=24, power_mw=10.0)
+    row = {"fault_id": "F1", "start": float("nan"), "end": float("nan")}
+    assert lost_energy_mwh(f, row, horizon_h=48) == pytest.approx(10.0 * CAPACITY_FACTOR * 24)

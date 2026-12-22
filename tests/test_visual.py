@@ -79,3 +79,54 @@ def test_get_icon_atlas_url_returns_path_when_ready(tmp_path, monkeypatch):
 
     assert url == str(static_dir / "icons.png")
     assert Path(url).exists()
+
+
+# ---------- ikony muszą mieć przezroczyste tło (regresja: jasne kwadraty na mapie) ----------
+
+
+def _slots(atlas_path):
+    from PIL import Image
+
+    im = Image.open(atlas_path).convert("RGBA")
+    return [im.crop((i * 64, 0, i * 64 + 64, 64)) for i in range(im.size[0] // 64)]
+
+
+def test_atlas_icons_have_transparent_background_and_opaque_glyph(tmp_path, monkeypatch):
+    monkeypatch.setattr(visual, "_STATIC_DIR", tmp_path / "static")
+    assert visual._ensure_icon_atlas()
+    slots = _slots(tmp_path / "static" / "icons.png")
+    assert len(slots) == 3
+    for slot in slots:
+        alpha = slot.getchannel("A")
+        # narożniki (tło) przezroczyste, a w ikonie jest sporo nieprzezroczystych pikseli
+        for xy in [(0, 0), (63, 0), (0, 63), (63, 63)]:
+            assert alpha.getpixel(xy) == 0, f"nieprzezroczyste tło w narożniku {xy}"
+        opaque = sum(1 for a in alpha.getdata() if a > 200)
+        assert 80 < opaque < 64 * 64 * 0.8
+
+
+def test_glyph_keeps_aspect_ratio_and_centers(tmp_path):
+    from PIL import Image, ImageDraw
+
+    src = Image.new("L", (400, 100), 255)  # szeroki obrazek z czarnym prostokątem
+    ImageDraw.Draw(src).rectangle((100, 25, 300, 75), fill=0)
+    p = tmp_path / "g.png"
+    src.save(p)
+    out = visual._glyph_to_rgba(p)
+    assert out.size == (64, 64)
+    box = out.getchannel("A").point(lambda a: 255 if a > 128 else 0).getbbox()
+    # prostokąt 4:1 po przycięciu: szerokość wypełnia slot, wysokość ~1/4, wyśrodkowana pionowo
+    assert box[2] - box[0] >= 56 and (box[3] - box[1]) < 24
+    assert abs((box[1] + box[3]) / 2 - 32) <= 2
+
+
+def test_stale_atlas_version_is_rebuilt(tmp_path, monkeypatch):
+    from PIL import Image
+
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    Image.new("RGBA", (192, 64), (255, 255, 255, 255)).save(static_dir / "icons.png")  # stary atlas, bez wersji
+    monkeypatch.setattr(visual, "_STATIC_DIR", static_dir)
+    assert visual._ensure_icon_atlas()
+    corner = Image.open(static_dir / "icons.png").convert("RGBA").getpixel((0, 0))
+    assert corner[3] == 0

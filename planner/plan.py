@@ -204,7 +204,8 @@ def lost_energy_mwh(fault: Fault, row: Optional[Dict], horizon_h: int) -> float:
     Dla usterki niezaplanowanej (`row` pusty lub `start is None`) liczymy do
     końca horyzontu, więc to dolne oszacowanie straty.
     """
-    if row is None or row.get("start") is None:
+    start = None if row is None else row.get("start")
+    if start is None or start != start:  # None albo NaN (po przejściu przez DataFrame)
         repaired_at = horizon_h
     else:
         return_h = (row["end"] - row["start"] - fault.repair_hours) // 2
