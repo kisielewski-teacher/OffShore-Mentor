@@ -14,6 +14,12 @@ rem  Uzycie:
 rem    uruchom.bat           - sprawdzenie zaleznosci i start aplikacji
 rem    uruchom.bat test      - sprawdzenie zaleznosci i testy (pytest + ruff)
 rem    uruchom.bat sprawdz   - tylko sprawdzenie zaleznosci, bez startu
+rem    uruchom.bat bezai     - start bez przygotowania mentora AI (Ollama + model)
+rem    uruchom.bat ai        - ponownie proponuje mentora AI (kasuje wczesniejsze "nie")
+rem
+rem  Mentor AI (opcjonalny, lokalny i darmowy): przy pierwszym starcie skrypt
+rem  przygotuj_ai.ps1 instaluje Ollame i pobiera model (kilka GB). Mozna go pominac
+rem  (odpowiedz N, zmienna OFFSHORE_BEZ_AI=1 albo "uruchom.bat bezai").
 rem ============================================================================
 setlocal EnableExtensions
 chcp 65001 >nul
@@ -126,6 +132,17 @@ if /i "%TRYB%"=="test" (
     goto :koniec_ok
 )
 
+rem --- Mentor AI (opcjonalny; nigdy nie blokuje startu aplikacji) ---------------
+if /i "%TRYB%"=="ai" if exist ".ai_pominiete" del ".ai_pominiete" >nul 2>&1
+if /i "%TRYB%"=="bezai" goto :po_ai
+if defined OFFSHORE_BEZ_AI goto :po_ai
+if exist ".ai_pominiete" (
+    echo [AI] Mentor AI pominiety wczesniej - wlaczysz go poleceniem: uruchom.bat ai
+    goto :po_ai
+)
+call :przygotuj_ai
+:po_ai
+
 rem --- 5. Start aplikacji ------------------------------------------------------
 echo [5/5] Uruchamiam aplikacje ...
 rem Port 8501 bywa zajety przez inne aplikacje Streamlit - wybieramy pierwszy wolny
@@ -162,6 +179,33 @@ for %%C in ("py -3.12" "py -3.13" "py -3.11" "py -3.14" "py -3.10" "py -3" "pyth
         )
     )
 )
+goto :eof
+
+:przygotuj_ai
+rem Plan: przygotuj_ai.ps1 -Plan zwraca 0 = gotowe, 10 = trzeba pobrac, 20 = za slaby komputer.
+echo [AI] Sprawdzam mentora AI ^(Ollama + model, dziala lokalnie i za darmo^) ...
+set "AI_PLAN=%TEMP%\offshore_ai_plan.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0przygotuj_ai.ps1" -Plan > "%AI_PLAN%" 2>&1
+set "AI_KOD=%ERRORLEVEL%"
+findstr /v /b /c:"MODEL=" /c:"ROZMIAR_GB=" "%AI_PLAN%"
+if not "%AI_KOD%"=="10" (
+    del "%AI_PLAN%" >nul 2>&1
+    goto :eof
+)
+set "AI_ROZMIAR="
+for /f "tokens=2 delims==" %%S in ('findstr /b "ROZMIAR_GB=" "%AI_PLAN%"') do set "AI_ROZMIAR=%%S"
+del "%AI_PLAN%" >nul 2>&1
+echo.
+echo       Mentor AI wymaga pobrania ok. %AI_ROZMIAR% GB ^(jednorazowo; potrzebny internet^).
+echo       Aplikacja dziala tez bez niego. Za 30 s pobieranie rozpocznie sie samo.
+choice /C TN /T 30 /D T /M "      Pobrac teraz (T) czy pominac (N)"
+if errorlevel 2 (
+    echo pominiete> ".ai_pominiete"
+    echo       pominieto - wlaczysz mentora AI poleceniem: uruchom.bat ai
+    goto :eof
+)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0przygotuj_ai.ps1" -Wykonaj
+if errorlevel 1 echo       ^(mentor AI niedostepny - sprobuj ponownie pozniej: uruchom.bat ai^)
 goto :eof
 
 :instaluj_pythona

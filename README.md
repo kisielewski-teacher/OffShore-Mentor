@@ -44,7 +44,24 @@ Python **3.10+**, Windows 10/11 / Linux / macOS.
 Dwuklik na `uruchom.bat` sprawdza Pythona 3.10+, tworzy `.venv`, kontroluje pliki
 projektu, wersje pakietów z `requirements.txt` i solver CBC, w razie braków
 doinstalowuje pakiety, a potem uruchamia aplikację (na wolnym porcie od 8501).
-Warianty: `uruchom.bat sprawdz` (tylko kontrola) i `uruchom.bat test` (ruff + pytest).
+Warianty: `uruchom.bat sprawdz` (tylko kontrola), `uruchom.bat test` (ruff + pytest),
+`uruchom.bat bezai` (start bez mentora AI) i `uruchom.bat ai` (ponowna propozycja mentora AI).
+
+#### Mentor AI (lokalny, darmowy)
+
+Przy pierwszym starcie `uruchom.bat` proponuje przygotowanie mentora AI (skrypt
+`przygotuj_ai.ps1`): instaluje [Ollama](https://ollama.com) (tylko dla bieżącego
+użytkownika, z weryfikacją podpisu) i pobiera model językowy:
+
+| Komputer | Model | Pobieranie |
+| --- | --- | --- |
+| RAM ≥ 12 GB | polski Bielik 4.5B (`Q8_0`) | ok. 5 GB (+ ok. 1,5 GB Ollama) |
+| RAM 8–12 GB | `llama3.2:3b` (słabszy po polsku) | ok. 2 GB |
+| RAM < 8 GB lub mało miejsca | AI pominięte, reszta działa | — |
+
+Można odmówić (odpowiedź `N`, zmienna `OFFSHORE_BEZ_AI=1` albo `uruchom.bat bezai`):
+aplikacja działa wtedy bez mentora AI. Model działa lokalnie, więc pytania uczniów
+nie opuszczają komputera.
 
 ### Ręcznie
 

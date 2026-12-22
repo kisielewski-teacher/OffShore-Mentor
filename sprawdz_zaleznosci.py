@@ -27,6 +27,10 @@ PLIKI_WYMAGANE = [
     "planner/plan.py",
     "planner/optimizer.py",
     "planner/simulate.py",
+    "planner/mentor.py",
+    "planner/ai_mentor.py",
+    "planner/weather.py",
+    "data/pogoda_baltyk_2024.csv",
     "viz/__init__.py",
     "viz/gantt.py",
     "assets/icons.png",
@@ -37,7 +41,10 @@ PLIKI_WYMAGANE = [
 ]
 
 # modul projektu -> importowany w trakcie startu aplikacji
-MODULY_PROJEKTU = ["modules.visual", "planner.plan", "planner.optimizer", "planner.simulate", "viz.gantt"]
+MODULY_PROJEKTU = [
+    "modules.visual", "planner.plan", "planner.optimizer", "planner.simulate",
+    "planner.mentor", "planner.ai_mentor", "planner.weather", "viz.gantt",
+]
 
 
 def _norm(nazwa: str) -> str:

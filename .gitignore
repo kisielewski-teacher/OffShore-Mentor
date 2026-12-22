@@ -19,3 +19,6 @@ logs/
 
 # Generated assets (rebuilt automatically at runtime from assets/*.png)
 static/icons.png
+
+# Wybor ucznia: bez mentora AI
+.ai_pominiete
