@@ -1,6 +1,11 @@
 """Testy opcjonalnego Mentora AI (bez sieci: klient jest atrapą)."""
 from types import SimpleNamespace
 
+import json
+import threading
+import urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 import pytest
 
 from planner import ai_mentor
@@ -111,6 +116,9 @@ def test_unexpected_exception_never_escapes():
 def test_no_sdk_installed(monkeypatch):
     import builtins
 
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
+
     real_import = builtins.__import__
 
     def fake_import(name, *a, **k):
@@ -125,7 +133,7 @@ def test_no_sdk_installed(monkeypatch):
 
 def test_no_credentials_with_real_sdk_is_handled(monkeypatch):
     pytest.importorskip("anthropic")
-    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "HF_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     # adres nieosiągalny: nawet gdy na komputerze jest profil logowania, nie wyjdzie żadne prawdziwe żądanie
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
@@ -137,3 +145,109 @@ def test_no_credentials_with_real_sdk_is_handled(monkeypatch):
 def test_prompt_treats_question_as_data():
     p = ai_mentor.SYSTEM_PROMPT.lower()
     assert "daną" in p and "nie zmieniaj roli" in p
+
+
+# ---------- dostawca Hugging Face (darmowy) ----------
+
+
+def _hf_ok(text="Co ogranicza flotę?", finish="stop"):
+    return {"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": finish}]}
+
+
+def test_provider_prefers_huggingface_when_token_set():
+    assert ai_mentor.available_provider({"HF_TOKEN": "hf_x"}) == "huggingface"
+    assert ai_mentor.available_provider({"HUGGING_FACE_HUB_TOKEN": "hf_x"}) == "huggingface"
+    assert ai_mentor.available_provider({"HF_TOKEN": "   "}) != "huggingface"
+
+
+def test_hf_happy_path_sends_expected_request(monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_secret")
+    seen = {}
+
+    def post(url, headers, payload):
+        seen.update(url=url, headers=headers, payload=payload)
+        return _hf_ok()
+
+    out = ask_ai_mentor(_summary(), "Dlaczego?", http_post=post)
+    assert out == "Co ogranicza flotę?"
+    assert seen["url"].startswith("https://router.huggingface.co/")
+    assert seen["headers"]["Authorization"] == "Bearer hf_secret"
+    assert seen["payload"]["model"] == "openai/gpt-oss-20b"
+    roles = [m["role"] for m in seen["payload"]["messages"]]
+    assert roles == ["system", "user"] and "1,922,000" in seen["payload"]["messages"][1]["content"]
+
+
+def test_hf_token_never_appears_in_answer_or_errors(monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_secret")
+
+    def boom(url, headers, payload):
+        raise RuntimeError("Bearer hf_secret leaked?")
+
+    assert "hf_secret" not in ask_ai_mentor(_summary(), "pytanie", http_post=boom)
+
+
+@pytest.mark.parametrize(
+    "code,fragment",
+    [(401, "odrzucił token"), (403, "odrzucił token"), (402, "limit"), (429, "limit"), (503, "limit"), (500, "HTTP 500")],
+)
+def test_hf_http_errors(monkeypatch, code, fragment):
+    monkeypatch.setenv("HF_TOKEN", "hf_x")
+
+    def post(url, headers, payload):
+        raise urllib.error.HTTPError(url, code, "x", {}, None)
+
+    assert fragment in ask_ai_mentor(_summary(), "pytanie", http_post=post)
+
+
+def test_hf_network_error(monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_x")
+
+    def post(url, headers, payload):
+        raise urllib.error.URLError("offline")
+
+    assert "Brak połączenia" in ask_ai_mentor(_summary(), "pytanie", http_post=post)
+
+
+@pytest.mark.parametrize("bad", [{}, {"choices": []}, {"choices": [{}]}, None, {"choices": [{"message": None}]}])
+def test_hf_malformed_responses(monkeypatch, bad):
+    monkeypatch.setenv("HF_TOKEN", "hf_x")
+    out = ask_ai_mentor(_summary(), "pytanie", http_post=lambda u, h, p: bad)
+    assert isinstance(out, str) and out and "Traceback" not in out
+
+
+def test_hf_empty_content_and_truncation(monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_x")
+    assert "nie zwrócił" in ask_ai_mentor(_summary(), "p", http_post=lambda u, h, p: _hf_ok(text=None))
+    out = ask_ai_mentor(_summary(), "p", http_post=lambda u, h, p: _hf_ok("Początek", finish="length"))
+    assert out.endswith("…")
+
+
+def test_hf_over_real_http_with_local_server(monkeypatch):
+    """Cała ścieżka urllib (nagłówki, JSON, kodowanie UTF-8) na lokalnym serwerze."""
+    got = {}
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            got["auth"], got["model"] = self.headers["Authorization"], body["model"]
+            data = json.dumps(_hf_ok("Zażółć gęślą jaźń?")).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        monkeypatch.setenv("HF_TOKEN", "hf_local")
+        monkeypatch.setattr(ai_mentor, "HF_URL", f"http://127.0.0.1:{srv.server_port}/v1/chat/completions")
+        assert ask_ai_mentor(_summary(), "pytanie") == "Zażółć gęślą jaźń?"
+        assert got == {"auth": "Bearer hf_local", "model": "openai/gpt-oss-20b"}
+    finally:
+        srv.shutdown()
+        srv.server_close()

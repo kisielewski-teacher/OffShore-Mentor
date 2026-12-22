@@ -115,13 +115,15 @@ def test_mentor_ai_section_is_safe_without_credentials(monkeypatch):
     # bez klucza i z nieosiągalnym adresem: przycisk nie może wywrócić aplikacji ani wyjść do sieci
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
     at = AppTest.from_file(APP_PATH)
     at.run(timeout=30)
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
     ask = [b for b in at.button if b.key == "ai_ask"]
     if not ask:  # SDK niezainstalowany: sekcja pokazuje podpowiedź instalacji
-        assert any("requirements-ai.txt" in c.value for c in at.caption)
+        assert any("HF_TOKEN" in c.value for c in at.caption)
         return
     next(t for t in at.text_input if t.key == "ai_question").set_value("Dlaczego?")
     ask[0].click().run(timeout=60)

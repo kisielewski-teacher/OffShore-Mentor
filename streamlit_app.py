@@ -896,9 +896,9 @@ with tab3:
 
         st.markdown("### 3. Zapytaj mentora AI (opcjonalnie)")
         if not ai_available():
-            st.caption("Mentor AI jest wyłączony. Aby go włączyć: `pip install -r requirements-ai.txt` i ustaw zmienną `ANTHROPIC_API_KEY`. Reszta aplikacji działa bez niego.")
+            st.caption("Mentor AI jest wyłączony. Darmowa opcja: ustaw zmienną środowiskową `HF_TOKEN` (token z huggingface.co/settings/tokens z uprawnieniem do Inference Providers). Reszta aplikacji działa bez niego.")
         else:
-            st.caption("Po kliknięciu do Anthropic API trafiają tylko liczby z tej symulacji i Twoje pytanie. Nie wpisuj w pytaniu danych osobowych. Mentor odpowiada pytaniem naprowadzającym, nie gotowym rozwiązaniem.")
+            st.caption("Po kliknięciu do zewnętrznego API (Hugging Face albo Anthropic) trafiają tylko liczby z tej symulacji i Twoje pytanie. Nie wpisuj w pytaniu danych osobowych. Mentor odpowiada pytaniem naprowadzającym, nie gotowym rozwiązaniem.")
             ai_question = st.text_input("Twoje pytanie", max_chars=500, key="ai_question",
                                         placeholder="np. Dlaczego tyle napraw się nie udało?")
             if st.button("Zapytaj mentora AI", key="ai_ask"):
