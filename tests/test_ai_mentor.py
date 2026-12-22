@@ -277,11 +277,13 @@ MODELS = [
     {"name": "llama3.2:3b", "size": 2_000_000_000},
     {"name": "bielik-4.5b:latest", "size": 5_100_000_000},
     {"name": "bielik-4.5b-q4:latest", "size": 2_900_000_000},
+    {"name": "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M", "size": 6_700_000_000},
 ]
 
 
-def test_pick_model_prefers_smallest_bielik_and_skips_embeddings():
-    assert ai_mentor.pick_ollama_model(MODELS, {}) == "bielik-4.5b-q4:latest"
+def test_pick_model_prefers_largest_bielik_and_skips_embeddings():
+    assert ai_mentor.pick_ollama_model(MODELS, {}) == "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M"
+    assert ai_mentor.pick_ollama_model(MODELS[:4], {}) == "bielik-4.5b:latest"
     assert ai_mentor.pick_ollama_model([MODELS[0], MODELS[1]], {}) == "llama3.2:3b"
     assert ai_mentor.pick_ollama_model([MODELS[0]], {}) is None
     assert ai_mentor.pick_ollama_model([], {}) is None
@@ -343,7 +345,7 @@ def test_ollama_over_real_http_with_local_server(monkeypatch):
         assert ai_mentor.available_provider() == "ollama"
         assert ai_mentor.ai_available()
         assert ask_ai_mentor(_summary(), "pytanie") == "Jak myślisz, co blokuje flotę?"
-        assert got == {"model": "bielik-4.5b-q4:latest", "auth": None, "path": "/v1/chat/completions"}
+        assert got == {"model": "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M", "auth": None, "path": "/v1/chat/completions"}
     finally:
         srv.shutdown()
         srv.server_close()

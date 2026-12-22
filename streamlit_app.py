@@ -904,7 +904,7 @@ with tab3:
                                         placeholder="np. Dlaczego tyle napraw się nie udało?")
             if st.button("Zapytaj mentora AI", key="ai_ask"):
                 _planned = int(m_df["start"].notna().sum())
-                with st.spinner("Mentor AI myśli..."):
+                with st.spinner("Mentor AI myśli... (lokalny model na procesorze może potrwać do 1–2 minut)"):
                     st.session_state.ai_answer = ask_ai_mentor(
                         SimulationSummary(
                             n_faults=len(m_faults), planned=_planned, unplanned=len(m_faults) - _planned,

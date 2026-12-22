@@ -26,6 +26,8 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 $BASE_URL = if ($env:OLLAMA_BASE_URL) { $env:OLLAMA_BASE_URL.TrimEnd('/') } else { 'http://127.0.0.1:11434' }
 $INSTALLER_URL = 'https://ollama.com/download/OllamaSetup.exe'
 $INSTALLER_GB = 1.5
+$MODEL_BIELIK11 = 'hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M'  # polski, najlepszy, ok. 6,7 GB
+$MODEL_BIELIK11_GB = 6.7
 $MODEL_BIELIK = 'hf.co/speakleash/Bielik-4.5B-v3.0-Instruct-GGUF:Q8_0'  # polski model, ok. 5 GB
 $MODEL_BIELIK_GB = 5.1
 $MODEL_LITE = 'llama3.2:3b'  # lekki, ok. 2 GB (slabszy po polsku)
@@ -82,6 +84,8 @@ function Test-HasChatModel($names) {
 }
 
 function Select-Model($ram) {
+    # komputer z 16 GB zglasza ok. 15,x GB (czesc zajmuje grafika), stad prog 15
+    if ($ram -ge 15) { return @{ Name = $MODEL_BIELIK11; GB = $MODEL_BIELIK11_GB } }
     if ($ram -ge 12) { return @{ Name = $MODEL_BIELIK; GB = $MODEL_BIELIK_GB } }
     if ($ram -ge 8) { return @{ Name = $MODEL_LITE; GB = $MODEL_LITE_GB } }
     return $null
@@ -114,7 +118,7 @@ function Invoke-Plan {
         exit 20
     }
     $installer = if ($st.Ollama) { 0 } else { $INSTALLER_GB }
-    $need = $model.GB + $installer + 2
+    $need = [math]::Round($model.GB + $installer + 2, 1)
     if ($st.Free -lt $need) {
         Write-Host ("       za malo miejsca na dysku (potrzeba ok. {0} GB) - mentor AI pominiety." -f $need)
         exit 20

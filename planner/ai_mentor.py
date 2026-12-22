@@ -128,13 +128,13 @@ def _ollama_models(env: Optional[Mapping[str, str]] = None) -> List[Dict[str, An
 
 
 def pick_ollama_model(models: List[Dict[str, Any]], env: Optional[Mapping[str, str]] = None) -> Optional[str]:
-    """`OLLAMA_MODEL`, a gdy brak: najmniejszy Bielik, inaczej pierwszy model czatu
-    (z pominięciem modeli do osadzeń)."""
+    """`OLLAMA_MODEL`, a gdy brak: największy Bielik (najlepsza jakość), inaczej pierwszy
+    model czatu (z pominięciem modeli do osadzeń)."""
     env = os.environ if env is None else env
     if (env.get("OLLAMA_MODEL") or "").strip():
         return env["OLLAMA_MODEL"].strip()
     chat = [m for m in models if not any(k in m.get("name", "") for k in ("embed", "bge", "nomic"))]
-    bielik = sorted((m for m in chat if "bielik" in m.get("name", "").lower()), key=lambda m: m.get("size", 0))
+    bielik = sorted((m for m in chat if "bielik" in m.get("name", "").lower()), key=lambda m: -m.get("size", 0))
     pick = bielik or chat
     return pick[0]["name"] if pick else None
 

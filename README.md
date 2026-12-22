@@ -55,7 +55,8 @@ użytkownika, z weryfikacją podpisu) i pobiera model językowy:
 
 | Komputer | Model | Pobieranie |
 | --- | --- | --- |
-| RAM ≥ 12 GB | polski Bielik 4.5B (`Q8_0`) | ok. 5 GB (+ ok. 1,5 GB Ollama) |
+| RAM ≥ 16 GB | polski Bielik 11B (`Q4_K_M`), najlepsza jakość, odpowiedź do ok. 1–2 min | ok. 6,7 GB (+ ok. 1,5 GB Ollama) |
+| RAM 12–16 GB | polski Bielik 4.5B (`Q8_0`), szybszy, ale częściej myli liczby | ok. 5 GB (+ ok. 1,5 GB Ollama) |
 | RAM 8–12 GB | `llama3.2:3b` (słabszy po polsku) | ok. 2 GB |
 | RAM < 8 GB lub mało miejsca | AI pominięte, reszta działa | — |
 
