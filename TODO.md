@@ -18,6 +18,10 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 - [ ] Opis projektu na konkurs (Piekarski): osobny od dokumentacji sprzedażowej. README i podręcznik ucznia opisują dziś instalację i obsługę, a nie założenia edukacyjne.
 - [ ] Zdecydować, co z kierunkiem sprzedażowym: obecne zadania dotyczą licencji i `.exe`. Po konkursie wrócić do nich albo je odłożyć.
 
+## Pomysły
+
+- [ ] Aplikacja na telefon — **do zrobienia, gdy będzie czas; nie na konkurs, ewentualnie na sprzedaż** (decyzja z 2026-12-22). Droga, od której zacząć: na razie nie robić osobnej apki, tylko wdrożyć wersję WWW (punkt „Interfejs i wdrożenie”), sprawdzić ją na prawdziwych telefonach i dać uczniom link oraz „dodaj do ekranu głównego”. Wrócić do tematu, gdy będą użytkownicy lub klienci, którzy potrzebują sklepu: wtedy nakładka (TWA/WebView) na wersję WWW do Google Play. Nie przepisywać na aplikację działającą offline bez wyraźnej potrzeby: aplikacja to Python i Streamlit z solverem CBC, więc oznaczałoby to drugą bazę kodu. Do uwzględnienia: hosting i obciążenie serwera solverem przy całej klasie, mentor AI (lokalna Ollama nie zadziała na telefonie), licencja danych pogodowych przy sprzedaży, polityka prywatności, aktualne wymagania konta Google Play.
+
 ## Do zrobienia — prawne / licencyjne
 
 - [ ] `LICENSE.txt` to szablon — przed faktyczną sprzedażą uzupełnić dane autora/firmy, jurysdykcję, warunki wsparcia/zwrotów i **skonsultować z prawnikiem**.
