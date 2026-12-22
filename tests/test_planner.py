@@ -537,6 +537,10 @@ def assert_crew_rest(schedule, vessels):
     """Jeden zespół: praca bez 11-godzinnej przerwy trwa od początku do końca najwyżej 13 h."""
     for v in vessels:
         if v.teams > 1:
+            busy = [h for r in schedule if r["start"] is not None and r["vessel_id"] == v.vessel_id
+                    for h in range(r["start"], r["end"])]
+            for week in {h // 168 for h in busy}:
+                assert sum(h // 168 == week for h in busy) <= 48 * v.teams, (v.vessel_id, week)
             continue
         spans = sorted((r["start"], r["end"]) for r in schedule if r["start"] is not None and r["vessel_id"] == v.vessel_id)
         first = last = None
@@ -589,10 +593,11 @@ def test_spread_work_leaves_one_repair_out_for_the_weekly_rest():
     assert sum(r["start"] is not None for r in sched) == 5
 
 
-def test_two_teams_have_no_weekly_limit():
-    faults = [_seq_fault(f"F{i}") for i in range(9)]
-    sched, _ = plan_repairs(faults, [Window("W", 0, 168, 0.5, 5.0)], [_crew_vessel(2)])
-    assert max(r["start"] for r in sched) == 48
+def test_two_teams_work_at_most_96_hours_a_week():
+    faults = [_seq_fault(f"F{i}") for i in range(17)]
+    sched, _ = plan_repairs(faults, [Window("W", 0, 336, 0.5, 5.0)], [_crew_vessel(2)])
+    starts = sorted(r["start"] for r in sched)
+    assert starts[15] == 90 and starts[16] == 168
 
 
 @pytest.mark.parametrize("seed", range(3))

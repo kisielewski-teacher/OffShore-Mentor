@@ -76,8 +76,9 @@ TEAM_HOURS_PER_DAY = 12
 # Przerwa krótsza niż tyle godzin nie jest odpoczynkiem: praca rozdzielona takimi
 # przerwami musi się zmieścić w zmianie o długości 24 - REST_HOURS.
 REST_HOURS = 11
-# Jeden zespół w każdym tygodniu (168 h liczonych od godziny 0 planu) pracuje
-# najwyżej WEEK_WORK_HOURS i ma WEEK_REST_HOURS wolnego bez przerwy.
+# Zespół w każdym tygodniu (168 h liczonych od godziny 0 planu) pracuje najwyżej
+# WEEK_WORK_HOURS. Przy jednym zespole statek ma też WEEK_REST_HOURS wolnego bez
+# przerwy; przy dwóch liczy się tylko suma godzin (bez przydziału do zespołów).
 WEEK_HOURS = 168
 WEEK_WORK_HOURS = 48
 WEEK_REST_HOURS = 35
@@ -120,9 +121,13 @@ def _keeps_rest(busy: Sequence[int], start: int, end: int, limit: int) -> bool:
     return total <= limit
 
 
-def _keeps_week(busy: Sequence[int], start: int, end: int) -> bool:
-    """Czy po dołożeniu pracy w [start, end) każdy dotknięty tydzień ma limit
-    godzin i nieprzerwany odpoczynek tygodniowy.
+def weekly_hour_limit(vessel: Vessel) -> int:
+    return WEEK_WORK_HOURS * vessel.teams
+
+
+def _keeps_week(busy: Sequence[int], start: int, end: int, work: int, rest: int) -> bool:
+    """Czy po dołożeniu pracy w [start, end) każdy dotknięty tydzień ma najwyżej
+    `work` godzin pracy i `rest` godzin wolnego bez przerwy.
     """
     for week in range(start // WEEK_HOURS, (end - 1) // WEEK_HOURS + 1):
         total = run = longest = 0
@@ -133,13 +138,14 @@ def _keeps_week(busy: Sequence[int], start: int, end: int) -> bool:
             else:
                 run += 1
                 longest = max(longest, run)
-        if total > WEEK_WORK_HOURS or longest < WEEK_REST_HOURS:
+        if total > work or longest < rest:
             return False
     return True
 
 
 def earliest_free_start(
-    busy: Sequence[int], earliest: int, duration: int, latest_end: int, limit: int = 24
+    busy: Sequence[int], earliest: int, duration: int, latest_end: int, limit: int = 24,
+    week_limit: int = WEEK_HOURS,
 ) -> Optional[int]:
     """Pierwsza godzina >= `earliest`, od której statek jest wolny przez
     `duration` godzin i kończy najpóźniej w `latest_end`; None, gdy takiej nie ma.
@@ -157,7 +163,10 @@ def earliest_free_start(
                 break
         else:
             end = start + duration
-            if limit >= 24 or (_keeps_rest(busy, start, end, limit) and _keeps_week(busy, start, end)):
+            weekly_rest = WEEK_REST_HOURS if limit < 24 else 0
+            if (limit >= 24 or _keeps_rest(busy, start, end, limit)) and _keeps_week(
+                busy, start, end, week_limit, weekly_rest
+            ):
                 return start
             start += 1
     return None
@@ -239,7 +248,7 @@ def plan_repairs(
                 operation_h = 2 * math.ceil(transit_h) + int(f.repair_hours)
                 start = earliest_free_start(
                     usage[v.vessel_id], max(w.start, f.reported_h), operation_h, w.end,
-                    daily_hour_limit(v),
+                    daily_hour_limit(v), weekly_hour_limit(v),
                 )
                 if start is None:
                     continue

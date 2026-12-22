@@ -382,7 +382,7 @@ def story_part1():
             "Nie. Jeden zespół pracuje najwyżej 12 godzin w każdych kolejnych 24 i ma 11 godzin nieprzerwanego "
             "odpoczynku: przerwa krótsza się nie liczy, więc dzień pracy z przerwami trwa najwyżej 13 godzin. "
             "W każdym tygodniu pracuje też najwyżej 48 godzin i ma 35 godzin wolnego bez przerwy. "
-            "Statek z dwoma zespołami może pracować na zmiany całą dobę.")
+            "Statek z dwoma zespołami może pracować na zmiany całą dobę, ale najwyżej 96 godzin w tygodniu.")
     s += qa("Czy program działa bez internetu?",
             "Tak, poza tłem mapy. Pogoda 2024 jest zapisana w programie, a lokalny mentor AI (Ollama) po "
             "pobraniu działa na komputerze.")
@@ -596,7 +596,7 @@ def story_part4():
                  "i dodaje operacje z planu heurystyki.",
                  "Każda operacja to zmienna 0/1, a każdy dzień pracy statku to osobna zmienna z jego stawką.",
                  "Ograniczenia: statek nie może robić dwóch rzeczy naraz, jeden zespół ma najwyżej 12 h w 24 h i 11 h ciągłej przerwy "
-                 "oraz 48 h pracy i 35 h wolnego w tygodniu, "
+                 "oraz 48 h pracy i 35 h wolnego w tygodniu (dwa zespoły: 96 h w tygodniu), "
                  "usterka dostaje najwyżej jeden przydział.",
                  "Najpierw maksymalizuje liczbę napraw ważoną pilnością (priorytet 1 = 3, 2 = 2, 3 = 1), potem "
                  "minimalizuje koszt statków razem z wartością utraconej energii.",
@@ -609,8 +609,8 @@ def story_part4():
                  "Zapisuje dla każdego dnia: nowe i rozwiązane usterki, backlog i koszt.")
     s += chapter("17. Uproszczenia modelu — warto je znać")
     s += bullets("Załogi mają tylko limit dobowy; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
-                 "Reguły tygodniowe (48 h pracy, 35 h wolnego) obejmują tylko statek z jednym zespołem; "
-                 "statek z dwoma zespołami pracuje w modelu bez dni wolnych.",
+                 "Przy dwóch zespołach program pilnuje tylko sumy 96 h w tygodniu; nie rozdziela pracy między zespoły "
+                 "i nie sprawdza odpoczynku każdego z nich.",
                  "Stawka dobowa jest taka sama niezależnie od liczby przepracowanych godzin.",
                  "Cena energii jest stała i przyjęta do ćwiczeń.",
                  "Pogoda z danych to wartość modelu dla obszaru ok. 5 km, nie pomiar z boi.",

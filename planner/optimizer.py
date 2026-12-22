@@ -31,6 +31,7 @@ from planner.plan import (
     lost_energy_mwh,
     plan_repairs,
     transit_time_km,
+    weekly_hour_limit,
 )
 
 # PULP_CBC_CMD is deprecated in favor of COIN_CMD + the `pulp[cbc]` extra, but
@@ -321,6 +322,20 @@ def solve_optimal_schedule(
             crew = {h: busy[(vid, h)] for h in hours}
             _add_rest_constraints(prob, vid, crew)
             _add_week_constraints(prob, vid, crew)
+
+    # Dwa zespoły: tylko suma godzin statku w tygodniu.
+    for v in vessels:
+        if limits[v.vessel_id] < 24:
+            continue
+        by_week: Dict[int, List] = {}
+        for i, c in enumerate(candidates):
+            if c["vessel_id"] != v.vessel_id:
+                continue
+            for week in range(c["start"] // WEEK_HOURS, (c["end"] - 1) // WEEK_HOURS + 1):
+                hours = min(c["end"], (week + 1) * WEEK_HOURS) - max(c["start"], week * WEEK_HOURS)
+                by_week.setdefault(week, []).append(hours * x[i])
+        for terms in by_week.values():
+            prob += pulp.lpSum(terms) <= weekly_hour_limit(v)
 
     cost_term = pulp.lpSum(values[i] * x[i] for i in range(len(candidates)))
     urgency_term = pulp.lpSum(

@@ -302,3 +302,11 @@ def test_solver_keeps_weekly_rest_of_single_team():
     sched, _, _ = solve_optimal_schedule(faults, SPREAD_WINDOWS, vessels)
     assert sum(r["start"] is not None for r in sched) == 5
     assert_crew_rest(sched, vessels)
+
+
+def test_solver_keeps_96_hour_week_of_two_teams():
+    faults = [_seq_fault(f"F{i}") for i in range(18)]
+    vessels = [_crew_vessel(2)]
+    sched, _, _ = solve_optimal_schedule(faults, [Window("W", 0, 168, 0.5, 5.0)], vessels)
+    assert sum(r["start"] is not None for r in sched) == 16
+    assert_crew_rest(sched, vessels)
