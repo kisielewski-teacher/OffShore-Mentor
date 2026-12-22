@@ -637,7 +637,8 @@ with tab1:
         st.subheader("📋 Tabela harmonogramu")
         st.caption(
             "Koszt dnia pracy statku jest wpisany przy pierwszej naprawie tego dnia (kolejne mają 0). "
-            "Jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku; statek z dwoma zespołami może pracować całą dobę."
+            "Jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku; statek z dwoma zespołami może pracować całą dobę. "
+            "Program nie pilnuje odpoczynku tygodniowego (35 h) ani średnio 48 h pracy w tygodniu, więc jeden zespół może pracować codziennie przez całą symulację."
         )
         st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
 

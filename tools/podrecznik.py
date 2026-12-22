@@ -606,7 +606,9 @@ def story_part4():
                  "Zatwierdza naprawy zaczynające się dziś; późniejsze wracają do backlogu i mogą być przeplanowane.",
                  "Zapisuje dla każdego dnia: nowe i rozwiązane usterki, backlog i koszt.")
     s += chapter("17. Uproszczenia modelu — warto je znać")
-    s += bullets("Załogi ograniczone są tylko limitem godzin; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
+    s += bullets("Załogi mają tylko limit dobowy; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
+                 "Nie ma dni wolnych: program nie pilnuje 35 h odpoczynku tygodniowego ani średnio 48 h pracy w tygodniu, "
+                 "więc jeden zespół może pracować codziennie przez całą symulację. W rzeczywistości załoga musi dostać wolne.",
                  "Stawka dobowa jest taka sama niezależnie od liczby przepracowanych godzin.",
                  "Cena energii jest stała i przyjęta do ćwiczeń.",
                  "Pogoda z danych to wartość modelu dla obszaru ok. 5 km, nie pomiar z boi.",
