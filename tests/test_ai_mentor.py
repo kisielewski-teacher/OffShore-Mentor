@@ -12,6 +12,14 @@ from planner import ai_mentor
 from planner.ai_mentor import SimulationSummary, ask_ai_mentor
 
 
+@pytest.fixture(autouse=True)
+def _isolated_env(monkeypatch):
+    """Testy nie zależą od tego, co jest uruchomione na komputerze (Ollama, tokeny)."""
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9")  # nieosiągalny
+    for var in ("AI_PROVIDER", "OLLAMA_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+
+
 def _summary(**kw):
     base = dict(n_faults=30, planned=19, unplanned=11, cost_pln=1_922_000.0, lost_mwh=12_928.0,
                 hs_thr=1.5, wind_thr=15.0, n_vessels=3, weather="Losowa (syntetyczna)",
@@ -155,9 +163,9 @@ def _hf_ok(text="Co ogranicza flotę?", finish="stop"):
 
 
 def test_provider_prefers_huggingface_when_token_set():
-    assert ai_mentor.available_provider({"HF_TOKEN": "hf_x"}) == "huggingface"
-    assert ai_mentor.available_provider({"HUGGING_FACE_HUB_TOKEN": "hf_x"}) == "huggingface"
-    assert ai_mentor.available_provider({"HF_TOKEN": "   "}) != "huggingface"
+    assert ai_mentor.available_provider({"HF_TOKEN": "hf_x"}, ollama_models=[]) == "huggingface"
+    assert ai_mentor.available_provider({"HUGGING_FACE_HUB_TOKEN": "hf_x"}, ollama_models=[]) == "huggingface"
+    assert ai_mentor.available_provider({"HF_TOKEN": "   "}, ollama_models=[]) != "huggingface"
 
 
 def test_hf_happy_path_sends_expected_request(monkeypatch):
@@ -188,7 +196,7 @@ def test_hf_token_never_appears_in_answer_or_errors(monkeypatch):
 
 @pytest.mark.parametrize(
     "code,fragment",
-    [(401, "odrzucił token"), (403, "odrzucił token"), (402, "limit"), (429, "limit"), (503, "limit"), (500, "HTTP 500")],
+    [(401, "odrzucił token"), (403, "odrzucił token"), (402, "kredytów"), (429, "limit"), (503, "limit"), (500, "HTTP 500")],
 )
 def test_hf_http_errors(monkeypatch, code, fragment):
     monkeypatch.setenv("HF_TOKEN", "hf_x")
@@ -251,3 +259,101 @@ def test_hf_over_real_http_with_local_server(monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# ---------- dostawca Ollama (lokalny, darmowy) ----------
+
+MODELS = [
+    {"name": "bge-m3:latest", "size": 1_200_000_000},
+    {"name": "llama3.2:3b", "size": 2_000_000_000},
+    {"name": "bielik-4.5b:latest", "size": 5_100_000_000},
+    {"name": "bielik-4.5b-q4:latest", "size": 2_900_000_000},
+]
+
+
+def test_pick_model_prefers_smallest_bielik_and_skips_embeddings():
+    assert ai_mentor.pick_ollama_model(MODELS, {}) == "bielik-4.5b-q4:latest"
+    assert ai_mentor.pick_ollama_model([MODELS[0], MODELS[1]], {}) == "llama3.2:3b"
+    assert ai_mentor.pick_ollama_model([MODELS[0]], {}) is None
+    assert ai_mentor.pick_ollama_model([], {}) is None
+
+
+def test_pick_model_env_override():
+    assert ai_mentor.pick_ollama_model(MODELS, {"OLLAMA_MODEL": " moj:model "}) == "moj:model"
+
+
+def test_provider_order_ollama_then_hf_then_anthropic():
+    env = {"HF_TOKEN": "hf_x"}
+    assert ai_mentor.available_provider(env, ollama_models=MODELS) == "ollama"
+    assert ai_mentor.available_provider(env, ollama_models=[]) == "huggingface"
+    assert ai_mentor.available_provider({"AI_PROVIDER": "huggingface"}, ollama_models=MODELS) == "huggingface"
+    assert ai_mentor.available_provider({"AI_PROVIDER": "bzdura"}, ollama_models=[]) != "bzdura"
+
+
+def test_ollama_down_reports_cleanly_with_forced_provider():
+    # AI_PROVIDER wymusza Ollamę, ale serwer nie działa
+    import os
+
+    os.environ["AI_PROVIDER"] = "ollama"
+    try:
+        out = ask_ai_mentor(_summary(), "pytanie", provider="ollama")
+    finally:
+        del os.environ["AI_PROVIDER"]
+    assert "Ollama" in out
+
+
+def test_ollama_over_real_http_with_local_server(monkeypatch):
+    """Pełna ścieżka: wykrycie modelu przez /api/tags i odpowiedź przez /v1/chat/completions."""
+    got = {}
+
+    class H(BaseHTTPRequestHandler):
+        def _send(self, obj):
+            data = json.dumps(obj).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            self._send({"models": MODELS})
+
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            got["model"], got["auth"] = body["model"], self.headers.get("Authorization")
+            got["path"] = self.path
+            self._send(_hf_ok("Jak myślisz, co blokuje flotę?"))
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("OLLAMA_BASE_URL", f"http://127.0.0.1:{srv.server_port}")
+        assert ai_mentor.available_provider() == "ollama"
+        assert ai_mentor.ai_available()
+        assert ask_ai_mentor(_summary(), "pytanie") == "Jak myślisz, co blokuje flotę?"
+        assert got == {"model": "bielik-4.5b-q4:latest", "auth": None, "path": "/v1/chat/completions"}
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@pytest.mark.parametrize("code,fragment", [(404, "ollama pull"), (500, "HTTP 500")])
+def test_ollama_http_errors(monkeypatch, code, fragment):
+    monkeypatch.setattr(ai_mentor, "_ollama_models", lambda env=None: MODELS)
+
+    def post(url, headers, payload):
+        raise urllib.error.HTTPError(url, code, "x", {}, None)
+
+    assert fragment in ask_ai_mentor(_summary(), "pytanie", provider="ollama", http_post=post)
+
+
+def test_ollama_timeout_message(monkeypatch):
+    monkeypatch.setattr(ai_mentor, "_ollama_models", lambda env=None: MODELS)
+
+    def post(url, headers, payload):
+        raise TimeoutError()
+
+    assert "Ollama nie odpowiada" in ask_ai_mentor(_summary(), "pytanie", provider="ollama", http_post=post)

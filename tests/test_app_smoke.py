@@ -117,6 +117,8 @@ def test_mentor_ai_section_is_safe_without_credentials(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.delenv("HUGGING_FACE_HUB_TOKEN", raising=False)
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:9")  # brak lokalnej Ollamy
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
     at = AppTest.from_file(APP_PATH)
     at.run(timeout=30)
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
