@@ -5,6 +5,8 @@ import pandas as pd
 import logging
 from pathlib import Path
 
+from planner.mapview import fit_view
+
 _APP_ROOT = Path(__file__).resolve().parents[1]
 _ASSETS_DIR = _APP_ROOT / "assets"
 _STATIC_DIR = _APP_ROOT / "static"
@@ -13,17 +15,17 @@ _ICON_ATLAS_WIDTH: int | None = None
 _ICON_ATLAS_MAPPING: dict | None = None
 
 
-ICON_ATLAS_VERSION = "2"  # zmiana wymusza przebudowę zapisanego wcześniej atlasu
+ICON_ATLAS_VERSION = "3"  # zmiana wymusza przebudowę zapisanego wcześniej atlasu
 
 
-def _glyph_to_rgba(path):
+def _glyph_to_rgba(path, thicken: bool = False):
     """Ikona z pliku bez przezroczystości -> RGBA 64x64 z przezroczystym tłem.
 
     Źródłowe pliki to czarne glify na jasnym tle (turbina ma nawet „szachownicę”
     wypaloną w obrazku), więc kanał alfa powstaje z ciemności pikseli. Glif jest
     przycinany, wyśrodkowany i skalowany z zachowaniem proporcji.
     """
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
     rgba = Image.open(path).convert("RGBA")  # uwzględnia przezroczystość palety (PNG typu P)
     white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
@@ -37,7 +39,10 @@ def _glyph_to_rgba(path):
     canvas_a = Image.new("L", (side + 2 * pad, side + 2 * pad), 0)
     off = (pad + (side - alpha.size[0]) // 2, pad + (side - alpha.size[1]) // 2)
     canvas_a.paste(alpha, off)
+    # pogrubienie: cienkie kreski znikają po zmniejszeniu ikony na mapie
     canvas_a = canvas_a.resize((64, 64), Image.LANCZOS)
+    if thicken:
+        canvas_a = canvas_a.filter(ImageFilter.MaxFilter(5))
     out = Image.new("RGBA", (64, 64), (15, 42, 61, 0))  # kolor motywu aplikacji
     out.putalpha(canvas_a)
     return out
@@ -89,7 +94,7 @@ def _ensure_icon_atlas() -> bool:
             atlas_img = Image.new("RGBA", (64 * slots, 64), (0, 0, 0, 0))
             mapping = {}
             for idx, (key, path) in enumerate(found):
-                src = _glyph_to_rgba(path)
+                src = _glyph_to_rgba(path, thicken=key == "wind")  # tylko cienka turbina
                 atlas_img.paste(src, (idx * 64, 0), src)
                 mapping[key] = {"x": idx * 64, "y": 0, "width": 64, "height": 64, "anchorY": 64}
             from PIL.PngImagePlugin import PngInfo
@@ -226,7 +231,7 @@ def render_animation(
                 # size_scale near 1 and deriving a modest get_size from
                 # the configured turbine radius. Also compute scaled
                 # pixel radii for ScatterplotLayer fallbacks.
-                turbine_get_size = 20
+                turbine_get_size = 36
                 turbine_radius_px = max(4, int(turbine_radius * 0.08))
                 try:
                     turbine_layer = pdk.Layer(
@@ -277,7 +282,7 @@ def render_animation(
                     df_port_icons["icon"] = "ship"
                 else:
                     df_port_icons["icon"] = "wind"
-                port_get_size = 24
+                port_get_size = 42
                 try:
                     port_layer = pdk.Layer(
                         "IconLayer",
@@ -341,7 +346,7 @@ def render_animation(
                 v_df["icon"] = "wind"
             # Derive vessel icon size conservatively from map radii
             vessel_radius = 10 if hi_contrast else 8
-            vessel_get_size = 22
+            vessel_get_size = 36
             try:
                 vessel_layer = pdk.Layer(
                     "IconLayer",
@@ -381,17 +386,12 @@ def render_animation(
             )
         layers.append(vessel_layer)
 
-        # choose view: center on turbines if present otherwise on vessel
-        if df_map is not None and not df_map.empty:
-            center_lat = float(df_map["lat"].mean())
-            center_lon = float(df_map["lon"].mean())
-            zoom = 9.2
-        else:
-            center_lat = lat
-            center_lon = lon
-            zoom = 8
-
-        view = pdk.ViewState(latitude=center_lat, longitude=center_lon, zoom=zoom, pitch=0)
+        # kadr stały przez całą animację: port, cel i turbiny (statek nigdy nie wypływa poza ekran)
+        turbines = df_map if df_map is not None else pd.DataFrame({"lat": [], "lon": []})
+        view = pdk.ViewState(
+            **fit_view([port_lat, t_lat, *turbines["lat"]], [port_lon, t_lon, *turbines["lon"]]),
+            pitch=0,
+        )
         deck = pdk.Deck(layers=layers, initial_view_state=view, map_style=map_style_full)
         # Try serializing the deck to detect IconLayer/image issues early.
         try:

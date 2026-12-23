@@ -7,8 +7,12 @@ bez wyjątków - zarówno przed, jak i po uruchomieniu symulacji.
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
+import streamlit as st
 from streamlit.testing.v1 import AppTest
+
+from modules import visual
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
@@ -246,3 +250,30 @@ def test_every_chart_carries_the_polish_number_format():
     for chart in charts:
         number = json.loads(chart.proto.spec)["config"]["locale"]["number"]
         assert number["decimal"] == ","
+
+
+def test_static_map_shows_the_port_and_readable_icons():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    at.button[0].click().run(timeout=30)
+
+    spec = json.loads(at.get("deck_gl_json_chart")[0].proto.json)
+    view = spec["initialViewState"]
+    assert view["latitude"] < 54.9 and view["zoom"] < 9  # kadr sięga na południe, do Ustki
+    sizes = [layer["getSize"] for layer in spec["layers"] if layer["@@type"] == "IconLayer"]
+    assert len(sizes) == 2 and min(sizes) >= 34
+
+
+def test_vessel_animation_draws_a_frame(monkeypatch):
+    def stop_after_first_frame(_):
+        st.session_state.anim["running"] = False
+
+    monkeypatch.setattr(visual, "time", SimpleNamespace(sleep=stop_after_first_frame))
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    at.button[0].click().run(timeout=30)
+    [b for b in at.button if b.label == "▶️ Start animacji"][0].click().run(timeout=60)
+
+    assert not at.exception
+    view = json.loads(at.get("deck_gl_json_chart")[-1].proto.json)["initialViewState"]
+    assert view["latitude"] < 54.9  # port w kadrze

@@ -32,7 +32,6 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 ## Do zrobienia — materiały sprzedażowe
 
 - [ ] Przygotować krótki opis produktu / landing page / cennik (obecny `README.md` i `INSTRUKCJA.md` są dokumentacją techniczną, nie materiałem marketingowym).
-- [ ] Materiały wizualne: zrzuty są w `zrzuty/` (odtwarza je `testy/zrzuty.js`). Do zrobienia: demo wideo. W tle mapy jest szara powierzchnia bez kafelków (w trybie headless kafelki CARTO się nie wczytują) — sprawdzić mapę w zwykłej przeglądarce. Ikony turbin są cienkie i małe na mapie — rozważyć większy rozmiar (`getIconSize`) albo pogrubienie.
 
 ## Do zrobienia — instalator / dystrybucja
 

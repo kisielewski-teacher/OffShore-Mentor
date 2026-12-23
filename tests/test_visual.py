@@ -141,3 +141,12 @@ def test_reading_current_atlas_closes_the_file():
         visual._ensure_icon_atlas()
         gc.collect()
     assert [str(w.message) for w in caught if "icons.png" in str(w.message)] == []
+
+
+def test_turbine_glyph_is_thick_enough_to_read_on_the_map(tmp_path, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(visual, "_STATIC_DIR", tmp_path)
+    assert visual._ensure_icon_atlas()
+    alpha = Image.open(tmp_path / "icons.png").crop((0, 0, 64, 64)).getchannel("A")
+    assert sum(1 for a in alpha.get_flattened_data() if a > 200) >= 500

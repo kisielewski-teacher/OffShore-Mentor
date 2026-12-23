@@ -21,6 +21,7 @@ from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
 from viz.gantt import gantt_chart
 from viz.weather_chart import weather_charts
+from planner.mapview import fit_view
 
 CHART_USERMETA = {"embedOptions": {"formatLocale": VEGA_LOCALE}}
 
@@ -535,7 +536,7 @@ with tab1:
                     icon_atlas=atlas_uri,
                     icon_mapping=icon_mapping,
                     size_scale=1,
-                    get_size=24,
+                    get_size=36,
                     pickable=True,
                 )
                 port_layer = pdk.Layer(
@@ -546,7 +547,7 @@ with tab1:
                     icon_atlas=atlas_uri,
                     icon_mapping=icon_mapping,
                     size_scale=1,
-                    get_size=28,
+                    get_size=42,
                     pickable=True,
                 )
             except Exception:
@@ -554,9 +555,7 @@ with tab1:
 
 
         view_state = pdk.ViewState(
-            latitude=df_map["lat"].mean(),
-            longitude=df_map["lon"].mean(),
-            zoom=9.2,
+            **fit_view([*df_map["lat"], *df_port["lat"]], [*df_map["lon"], *df_port["lon"]]),
             pitch=0,
         )
         deck = pdk.Deck(
@@ -567,7 +566,8 @@ with tab1:
         )
         # Dodajemy warstwę podświetlenia wybranej turbiny (nakładka)
         try:
-            highlight_color = [255, 80, 80] if hi_contrast else [255, 60, 60]
+            # półprzezroczyste, żeby ikona zaznaczonej turbiny była widoczna pod spodem
+            highlight_color = [255, 80, 80, 110] if hi_contrast else [255, 60, 60, 110]
             highlight_radius = max(turbine_radius * 2, turbine_radius + 4)
             selected_layer = pdk.Layer(
                 "ScatterplotLayer",
@@ -583,7 +583,7 @@ with tab1:
         except Exception:
             logger.exception("Failed to create selected highlight layer")
 
-        st.pydeck_chart(deck)
+        st.pydeck_chart(deck, alt="Turbiny na Bałtyku i port bazowy w Ustce; czerwone kółko to wybrana turbina")
 
         # (DEBUG) removed fallback `st.map` to avoid duplicate maps in UI
 
