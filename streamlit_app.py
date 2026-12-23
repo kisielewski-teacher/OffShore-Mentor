@@ -24,6 +24,11 @@ from viz.weather_chart import weather_charts
 
 CHART_USERMETA = {"embedOptions": {"formatLocale": VEGA_LOCALE}}
 
+
+def polish_numbers(chart):
+    """Polski zapis liczb: usermeta czyta Streamlit < 1.60, config.locale (w specyfikacji) nowszy."""
+    return chart.configure(locale={"number": VEGA_LOCALE}).properties(usermeta=CHART_USERMETA)
+
 def show_table(df):
     """Tabela z polskimi nagłówkami, polskim zapisem liczb i „—” zamiast „None”."""
     st.dataframe(df.rename(columns=COLUMN_LABELS).style.format(pl_cell), placeholder="—")
@@ -209,7 +214,7 @@ st.markdown(
     div[data-testid="column"]:nth-of-type(3) div[data-testid="stMetric"] { animation-delay: 0.16s; }
 
     /* Płynne pojawianie się zawartości przy przełączaniu zakładek */
-    [data-baseweb="tab-panel"] { animation: omFadeInUp 0.35s ease-out; }
+    [data-testid="stTabs"] [role="tabpanel"] { animation: omFadeInUp 0.35s ease-out; }
 
     div.stButton > button {
         /* oba kolory dają z białym napisem kontrast co najmniej 4,5 : 1 (WCAG AA) */
@@ -229,8 +234,9 @@ st.markdown(
         box-shadow: 0 6px 18px rgba(13, 148, 136, 0.35);
     }
     /* cele dotykowe co najmniej 44 px: odpowiedzi i listy wyboru */
-    div[data-testid="stRadio"] label[data-baseweb="radio"] { min-height: 44px; min-width: 44px; align-items: center; }
-    div[data-testid="stSelectbox"] [data-baseweb="select"] > div { min-height: 44px; }
+    div[data-testid="stRadio"] [data-testid="stRadioOption"] { min-height: 44px; min-width: 44px; align-items: center; }
+    div[data-testid="stSelectbox"] [role="group"] { min-height: 44px; }
+    div[data-testid="stSelectbox"] [role="group"] button { min-height: 44px; min-width: 44px; }
 
     /* odnośniki przy nagłówkach czytnik ogłasza po angielsku („Link to heading”) */
     [data-testid="stMain"] [data-testid="stHeadingWithActionElements"] a { display: none; }
@@ -244,8 +250,8 @@ st.markdown(
         box-shadow: none;
     }
 
-    .stTabs [data-baseweb="tab-list"] { gap: 0.4rem; border-bottom: 1px solid #E2E8F0; }
-    .stTabs [data-baseweb="tab"] {
+    .stTabs [role="tablist"] { gap: 0.4rem; border-bottom: 1px solid #E2E8F0; }
+    .stTabs [data-testid="stTab"] {
         font-weight: 600;
         font-size: 0.95rem;
         color: #64748B;
@@ -409,7 +415,7 @@ with tab1:
             start_h = _scenarios[sim["weather"].removeprefix("Rzeczywista: ")]
             hours = _weather_df.iloc[start_h : start_h + 14 * 24]
         for panel in weather_charts(windows, 14 * 24, sim["hs_thr"], sim["wind_thr"], hours):
-            st.altair_chart(panel.properties(usermeta=CHART_USERMETA), width="stretch")
+            st.altair_chart(polish_numbers(panel), width="stretch")
         if hours is None:
             st.caption("Pogoda losowa: zielone pasy to okna, w których statek może pracować. Przebieg fali i wiatru zobaczysz po wyborze pogody rzeczywistej.")
         else:
@@ -497,7 +503,7 @@ with tab1:
             get_position="[lon, lat]",
             get_color=turbine_color,
             get_radius=turbine_radius,
-            radius_units="pixels",
+            radius_units=pdk.types.String("pixels"),
             radius_min_pixels=2,
             pickable=True,
         )
@@ -507,7 +513,7 @@ with tab1:
             get_position="[lon, lat]",
             get_color=port_color,
             get_radius=port_radius,
-            radius_units="pixels",
+            radius_units=pdk.types.String("pixels"),
             radius_min_pixels=2,
             pickable=True,
         )
@@ -569,7 +575,7 @@ with tab1:
                 get_position="[lon, lat]",
                 get_color=highlight_color,
                 get_radius=highlight_radius,
-                radius_units="pixels",
+                radius_units=pdk.types.String("pixels"),
                 pickable=False,
             )
             # Umieszczamy warstwę zaznaczenia jako ostatnią (na wierzchu)
@@ -678,9 +684,9 @@ with tab1:
                         tip("transit_h", ",.2f"),
                     ],
                 )
-                .properties(height=450, usermeta=CHART_USERMETA)
+                .properties(height=450)
             )
-            st.altair_chart(chart, width="stretch")
+            st.altair_chart(polish_numbers(chart), width="stretch")
         else:
             st.info("Brak zaplanowanych napraw dla zadanych parametrów.")
 
@@ -873,14 +879,14 @@ with tab2:
 
         st.subheader("📈 Backlog w czasie")
         st.altair_chart(
-            alt.Chart(df_snap)
+            polish_numbers(alt.Chart(df_snap)
             .mark_line(point=True)
             .encode(
                 x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("backlog_after:Q", title="Usterki w backlogu"),
                 tooltip=[tip("day"), tip("backlog_after"), tip("new_faults"), tip("resolved_today")],
             )
-            .properties(height=300, usermeta=CHART_USERMETA),
+            .properties(height=300)),
             width="stretch",
         )
 
@@ -893,7 +899,7 @@ with tab2:
         )
         long_df["seria"] = long_df["seria"].map(COLUMN_LABELS)
         st.altair_chart(
-            alt.Chart(long_df)
+            polish_numbers(alt.Chart(long_df)
             .mark_bar()
             .encode(
                 x=alt.X("day:O", title="Dzień symulacji"),
@@ -902,27 +908,27 @@ with tab2:
                 xOffset="seria:N",
                 tooltip=[tip("day"), alt.Tooltip("seria", title="Seria"), alt.Tooltip("liczba", title="Liczba")],
             )
-            .properties(height=300, usermeta=CHART_USERMETA),
+            .properties(height=300)),
             width="stretch",
         )
 
         st.subheader("💰 Koszt skumulowany")
         st.altair_chart(
-            alt.Chart(df_snap)
+            polish_numbers(alt.Chart(df_snap)
             .mark_line(point=True)
             .encode(
                 x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("cumulative_cost:Q", title="Koszt skumulowany [PLN]"),
                 tooltip=[tip("day"), tip("cumulative_cost", ",.0f"), tip("cost_today", ",.0f")],
             )
-            .properties(height=300, usermeta=CHART_USERMETA),
+            .properties(height=300)),
             width="stretch",
         )
 
         st.subheader("📅 Harmonogram zrealizowanych napraw (Gantt)")
         chart = gantt_chart(df_committed)
         if chart is not None:
-            st.altair_chart(chart.properties(usermeta=CHART_USERMETA), width="stretch")
+            st.altair_chart(polish_numbers(chart), width="stretch")
         else:
             st.info("Brak zrealizowanych napraw dla zadanych parametrów.")
 

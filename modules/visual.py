@@ -249,7 +249,7 @@ def render_animation(
                         get_position="[lon, lat]",
                         get_color=turbine_color,
                         get_radius=turbine_radius,
-                        radius_units="pixels",
+                        radius_units=pdk.types.String("pixels"),
                         radius_min_pixels=2,
                         pickable=True,
                     )
@@ -260,7 +260,7 @@ def render_animation(
                     get_position="[lon, lat]",
                     get_color=turbine_color,
                     get_radius=turbine_radius,
-                    radius_units="pixels",
+                    radius_units=pdk.types.String("pixels"),
                     radius_min_pixels=2,
                     pickable=True,
                 )
@@ -298,7 +298,7 @@ def render_animation(
                         get_position="[lon, lat]",
                         get_color=port_color,
                         get_radius=max(4, int(port_radius * 0.08)),
-                        radius_units="pixels",
+                        radius_units=pdk.types.String("pixels"),
                         radius_min_pixels=2,
                         pickable=True,
                     )
@@ -309,7 +309,7 @@ def render_animation(
                     get_position="[lon, lat]",
                     get_color=port_color,
                     get_radius=max(4, int(port_radius * 0.08)),
-                    radius_units="pixels",
+                    radius_units=pdk.types.String("pixels"),
                     radius_min_pixels=2,
                     pickable=True,
                 )
@@ -363,7 +363,7 @@ def render_animation(
                     get_position="[lon, lat]",
                     get_color=[0, 200, 0],
                     get_radius=vessel_radius,
-                    radius_units="pixels",
+                    radius_units=pdk.types.String("pixels"),
                     radius_min_pixels=2,
                     pickable=True,
                 )
@@ -375,7 +375,7 @@ def render_animation(
                 get_position="[lon, lat]",
                 get_color=[0, 200, 0],
                 get_radius=vessel_radius,
-                radius_units="pixels",
+                radius_units=pdk.types.String("pixels"),
                 radius_min_pixels=2,
                 pickable=True,
             )
@@ -421,7 +421,7 @@ def render_animation(
                             get_position="[lon, lat]",
                             get_color=turbine_color,
                             get_radius=turb_px,
-                            radius_units="pixels",
+                            radius_units=pdk.types.String("pixels"),
                             radius_min_pixels=2,
                             pickable=True,
                         )
@@ -434,7 +434,7 @@ def render_animation(
                             get_position="[lon, lat]",
                             get_color=port_color,
                             get_radius=port_px,
-                            radius_units="pixels",
+                            radius_units=pdk.types.String("pixels"),
                             radius_min_pixels=2,
                             pickable=True,
                         )
@@ -448,7 +448,7 @@ def render_animation(
                         get_position="[lon, lat]",
                         get_color=[0, 200, 0],
                         get_radius=10 if hi_contrast else 8,
-                        radius_units="pixels",
+                        radius_units=pdk.types.String("pixels"),
                         radius_min_pixels=2,
                         pickable=True,
                     )

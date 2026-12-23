@@ -34,7 +34,7 @@ def weather_charts(
         )
     )
     if hours is None:
-        return [shade.properties(height=80)]
+        return [shade.properties(height=160)]
 
     data = hours.iloc[:horizon_h].reset_index(drop=True)
     data = data.assign(start=data.index)

@@ -46,3 +46,9 @@ def test_wymagania_sa_wczytywane_z_requirements():
 
 def test_pliki_projektu_sa_komplet():
     assert sz.sprawdz_pliki() == []
+
+
+def test_python_310_is_refused_because_streamlit_no_longer_installs_there():
+    assert sz.MIN_PYTHON == (3, 11)
+    bat = (sz.ROOT / "uruchom.bat").read_text(encoding="utf-8", errors="replace")
+    assert "3.10" not in bat and "(3, 10)" not in bat

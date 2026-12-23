@@ -3,7 +3,7 @@ rem ============================================================================
 rem  OffShore Mentor - uruchomienie calego projektu jednym kliknieciem.
 rem
 rem  Co robi:
-rem    1. znajduje Pythona 3.10+ (launcher "py" lub "python")
+rem    1. znajduje Pythona 3.11+ (launcher "py" lub "python")
 rem    2. tworzy wirtualne srodowisko .venv (jesli go nie ma lub jest uszkodzone)
 rem    3. sprawdza: pliki projektu, wersje pakietow z requirements.txt,
 rem       solver CBC (pulp), importy modulow, zapis do static/ i logs/
@@ -35,8 +35,8 @@ echo.
 echo === OffShore Mentor: sprawdzanie srodowiska ===
 echo.
 
-rem --- 1. Python 3.10+ ---------------------------------------------------------
-echo [1/5] Szukam Pythona 3.10+ ...
+rem --- 1. Python 3.11+ ---------------------------------------------------------
+echo [1/5] Szukam Pythona 3.11+ ...
 call :znajdz_pythona
 if not defined PY_START (
     call :instaluj_pythona
@@ -44,7 +44,7 @@ if not defined PY_START (
 )
 if not defined PY_START (
     echo.
-    echo BLAD: nie znaleziono 64-bitowego Pythona w wersji 3.10 - 3.14 i nie udalo sie
+    echo BLAD: nie znaleziono 64-bitowego Pythona w wersji 3.11 - 3.14 i nie udalo sie
     echo zainstalowac go automatycznie. Zainstaluj recznie Python 3.12 64-bit:
     echo https://www.python.org/downloads/windows/
     echo Przy instalacji zaznacz "Add python.exe to PATH", a potem uruchom ten plik ponownie.
@@ -56,7 +56,7 @@ echo       znaleziono: %PY_START%
 rem --- 2. Wirtualne srodowisko -------------------------------------------------
 echo [2/5] Wirtualne srodowisko .venv ...
 if exist "%VENV_PY%" (
-    "%VENV_PY%" -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 14) and sys.maxsize > 2**32 else 1)" >nul 2>&1
+    "%VENV_PY%" -c "import sys; sys.exit(0 if (3, 11) <= sys.version_info[:2] <= (3, 14) and sys.maxsize > 2**32 else 1)" >nul 2>&1
     if errorlevel 1 (
         echo       .venv jest uszkodzone lub ma za stary Python - tworze od nowa
         rmdir /s /q ".venv"
@@ -93,7 +93,7 @@ if "%WYNIK%"=="1" (
     if errorlevel 1 (
         echo.
         echo BLAD: instalacja pakietow nie powiodla sie. Sprawdz internet oraz to, czy
-        echo masz 64-bitowego Pythona 3.10 - 3.14 ^(zalecany 3.12^). Wersja uzyta tutaj:
+        echo masz 64-bitowego Pythona 3.11 - 3.14 ^(zalecany 3.12^). Wersja uzyta tutaj:
         "%VENV_PY%" -c "import sys,platform; print(sys.version); print(platform.architecture()[0])"
         goto :koniec_blad
     )
@@ -169,10 +169,10 @@ goto :koniec_ok
 
 rem ============================================================================
 :znajdz_pythona
-rem Szukamy 64-bitowego Pythona 3.10-3.14 (dla nowszych/32-bitowych brak gotowych pakietow).
-for %%C in ("py -3.12" "py -3.13" "py -3.11" "py -3.14" "py -3.10" "py -3" "python") do (
+rem Szukamy 64-bitowego Pythona 3.11-3.14 (dla nowszych/32-bitowych brak gotowych pakietow).
+for %%C in ("py -3.12" "py -3.13" "py -3.11" "py -3.14" "py -3" "python") do (
     rem Nowy menedzer "py" zwraca kod 0 nawet gdy wersji nie ma - dlatego sprawdzamy wypisane "OK".
-    for /f "usebackq delims=" %%R in (`%%~C -c "import sys; print('OK' if (3, 10) <= sys.version_info[:2] <= (3, 14) and sys.maxsize > 2**32 else 'NO')" 2^>nul`) do (
+    for /f "usebackq delims=" %%R in (`%%~C -c "import sys; print('OK' if (3, 11) <= sys.version_info[:2] <= (3, 14) and sys.maxsize > 2**32 else 'NO')" 2^>nul`) do (
         if "%%R"=="OK" (
             set "PY_START=%%~C"
             goto :eof

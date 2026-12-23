@@ -16,7 +16,7 @@ from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MIN_PYTHON = (3, 10)
+MIN_PYTHON = (3, 11)
 
 PLIKI_WYMAGANE = [
     "streamlit_app.py",

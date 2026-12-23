@@ -33,7 +33,7 @@ Aplikacja odwzorowuje realne wyzwania operacyjne: planowanie napraw turbin z uwz
 | `pulp` | Solver MIP (CBC) dla rozwiązania optymalnego |
 | `ruff` | Formatowanie kodu (dla deweloperów) |
 
-Python **3.10+**, Windows 10/11 / Linux / macOS.
+Python **3.11+**, Windows 10/11 / Linux / macOS.
 
 ---
 
@@ -41,7 +41,7 @@ Python **3.10+**, Windows 10/11 / Linux / macOS.
 
 ### Najprościej (Windows): `uruchom.bat`
 
-Dwuklik na `uruchom.bat` sprawdza Pythona 3.10+, tworzy `.venv`, kontroluje pliki
+Dwuklik na `uruchom.bat` sprawdza Pythona 3.11+, tworzy `.venv`, kontroluje pliki
 projektu, wersje pakietów z `requirements.txt` i solver CBC, w razie braków
 doinstalowuje pakiety, a potem uruchamia aplikację (na wolnym porcie od 8501).
 Warianty: `uruchom.bat sprawdz` (tylko kontrola), `uruchom.bat test` (ruff + pytest),

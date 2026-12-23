@@ -4,7 +4,7 @@ This document explains how to build a Windows executable and an installer for th
 
 Prerequisites (Windows):
 
-- Python 3.10+ installed and available as `py` or `python`.
+- Python 3.11+ installed and available as `py` or `python`.
 - `pyinstaller` installed (`py -m pip install pyinstaller`).
 - `Inno Setup` (for creating .exe installer). Download from: <https://jrsoftware.org/isinfo.php>
 - Optional: run in an elevated PowerShell if writing to Program Files locations.

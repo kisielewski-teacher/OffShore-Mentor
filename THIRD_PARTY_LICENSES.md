@@ -11,11 +11,11 @@ realizuje).
 
 | Biblioteka | Wersja (sprawdzona) | Licencja | Uwagi dot. komercyjnego użycia |
 | --- | --- | --- | --- |
-| [Streamlit](https://streamlit.io) | 1.54.0 | Apache-2.0 | Permisywna, wymaga zachowania noty copyright; brak wymogu ujawnienia kodu własnego |
+| [Streamlit](https://streamlit.io) | 1.69.0 | Apache-2.0 | Permisywna, wymaga zachowania noty copyright; brak wymogu ujawnienia kodu własnego |
 | [pandas](https://pandas.pydata.org) | 2.3.3 | BSD-3-Clause | Permisywna |
-| [Vega-Altair](https://altair-viz.github.io) | 6.0.0 | BSD-3-Clause | Permisywna |
-| [pydeck](https://github.com/visgl/deck.gl) | 0.9.1 | Apache-2.0 | Permisywna |
-| [Pillow](https://python-pillow.github.io) | 12.1.0 | MIT-CMU (HPND-style) | Permisywna, wywodzi się z libImaging/PIL |
+| [Vega-Altair](https://altair-viz.github.io) | 6.4.0 | BSD-3-Clause | Permisywna |
+| [pydeck](https://github.com/visgl/deck.gl) | 0.9.4 | Apache-2.0 | Permisywna |
+| [Pillow](https://python-pillow.github.io) | 13.0.0 | MIT-CMU (HPND-style) | Permisywna, wywodzi się z libImaging/PIL |
 | [PuLP](https://github.com/coin-or/pulp) | 3.3.2 | MIT | Permisywna |
 | CBC (Coin-OR Branch and Cut) — solver MIP dołączany przez PuLP jako binarka | wg dystrybucji PuLP | EPL-2.0 (Eclipse Public License 2.0) | Słaby copyleft **plikowy** — dotyczy tylko plików źródłowych CBC. Aplikacja wywołuje CBC jako osobny proces (subprocess), nie linkuje ani nie modyfikuje jego kodu, więc dystrybucja niezmodyfikowanej binarki w produkcie closed-source jest dozwolona. Kod źródłowy CBC pozostaje publicznie dostępny na https://github.com/coin-or/Cbc |
 

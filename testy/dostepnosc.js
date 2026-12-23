@@ -42,7 +42,7 @@ async function idle(page, extra = 1500) {
     const layout = await page.evaluate(() => {
       const main = document.querySelector('[data-testid="stMain"]');
       const panel = document.querySelector('[role="tabpanel"]:not([hidden])');
-      const small = [...panel.querySelectorAll('button, [role="radiogroup"] label, input[type="number"], [data-baseweb="select"]')]
+      const small = [...panel.querySelectorAll('button, [role="radiogroup"] label, input[type="number"], [data-testid="stSelectbox"] button')]
         .map((e) => [e.getBoundingClientRect(), (e.textContent || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 30)])
         // pasek narzędzi tabeli (pojawia się po najechaniu) pochodzi ze Streamlita
         .filter(([, t]) => !/^(Show\/hide columns|Download as CSV|Search|Fullscreen)$/.test(t))

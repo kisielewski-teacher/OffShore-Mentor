@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from planner.plan import HUB_WIND_FACTOR, feasible, gen_faults, gen_vessels, plan_repairs
+from planner.plan import HUB_WIND_FACTOR, Window, feasible, gen_faults, gen_vessels, plan_repairs
 from planner.weather import (
     available_scenarios,
     load_weather,
@@ -148,3 +148,9 @@ def test_weather_chart_marks_windows_and_thresholds():
     assert "vconcat" not in text
     # pogoda losowa nie ma pomiarów godzinowych: same okna
     assert len(weather_charts(windows, 24, 1.5, 15.0)) == 1
+
+
+def test_bands_only_chart_is_tall_enough_to_show_the_windows():
+    # wysokość obejmuje oś, tytuł i legendę; przy 80 px na same pasy nie zostawało nic
+    windows = [Window("W001", 0, 12, 1.0, 8.0)]
+    assert weather_charts(windows, 24, 1.5, 15.0)[0].height >= 150

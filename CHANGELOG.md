@@ -18,6 +18,8 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Nowsze pakiety (`streamlit` 1.69, `altair` 6.4, `pydeck` 0.9.4, `pillow` 13 z łatkami bezpieczeństwa); wymagany Python 3.11 lub nowszy.
+- Poprawka: przy pogodzie losowej wykres znów pokazuje okna pogodowe.
 - Bez modelu AI (np. w wersji online) aplikacja mówi, że mentor AI działa w wersji na komputerze.
 - Mentor AI: odpowiedź z liczbą spoza symulacji dostaje ostrzeżenie; model dostaje dokładniejszy opis
   kosztu i utraconej energii (z podziałem na naprawy zaplanowane i niezaplanowane); przy Bieliku widać autorów i licencję. Nowy skrypt

@@ -470,7 +470,7 @@ def story_part3():
     s += chapter("10. Instalacja i uruchomienie")
     s += table(["Wymaganie", "Minimum"], [
         ["System", "Windows 10/11 (instalator); Linux i macOS — instalacja ręczna"],
-        ["Python", "64-bitowy 3.10–3.14 (na Windows zainstaluje się sam)"],
+        ["Python", "64-bitowy 3.11–3.14 (na Windows zainstaluje się sam)"],
         ["Internet", "przy instalacji; później tylko tło mapy"],
         ["Mentor AI (opcjonalnie)", "min. 8 GB RAM i kilka GB wolnego miejsca"]], [0.3, 0.7])
     s += section("Windows — instalacja jednym plikiem")
@@ -589,7 +589,7 @@ def story_part3():
     s += qa("Komunikat „No module named …”", "Uruchom program przez uruchom.bat — doinstaluje braki. Ręcznie: "
             "aktywuj .venv i wpisz „pip install -r requirements.txt”.")
     s += qa("Instalacja bibliotek się nie udaje", "Sprawdź internet i to, czy Python jest 64-bitowy w wersji "
-            "3.10–3.14 (zalecany 3.12).")
+            "3.11–3.14 (zalecany 3.12).")
     s += qa("Mapa ma szare lub białe tło", "Tło wymaga internetu. Sprawdź połączenie i odśwież stronę (F5).")
     s += qa("Wykres Gantta jest pusty", "Progi są za ostre dla wybranej pogody. Zwiększ je albo wybierz inny "
             "miesiąc.")

@@ -53,7 +53,7 @@ Polska planuje rozbudowę morskiej energetyki wiatrowej do **18+ GW do 2040 r.**
 
 | Wymaganie | Minimalna wersja |
 | --- | --- |
-| Python | 3.10 lub nowszy |
+| Python | 3.11 lub nowszy |
 | System operacyjny | Windows 10/11, Linux, macOS |
 | RAM | 512 MB |
 | Połączenie internetowe | Wymagane tylko przy pierwszym uruchomieniu (pobieranie kafelków mapy) |

@@ -30,7 +30,7 @@ async function idle(page, extra = 2500) {
 }
 
 async function weather(page, label) {
-  await page.getByTestId('stSelectbox').filter({ hasText: 'Pogoda' }).locator('[data-baseweb="select"]').click();
+  await page.getByTestId('stSelectbox').filter({ hasText: 'Pogoda' }).getByRole('combobox').click();
   // lista trzech lat jest wirtualizowana, więc najpierw zawężamy ją wpisaniem nazwy
   await page.keyboard.type(label);
   await page.getByRole('option', { name: label }).click();

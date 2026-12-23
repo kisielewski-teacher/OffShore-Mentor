@@ -5,6 +5,7 @@ Uruchamiają streamlit_app.py w symulowanym środowisku Streamlit
 bez wyjątków - zarówno przed, jak i po uruchomieniu symulacji.
 """
 
+import json
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -213,3 +214,35 @@ def test_mentor_texts_are_readable_without_seeing_icons_or_layout():
     assert "Pytanie 2: brak odpowiedzi." in [i.value for i in at.info]
     rent = next(m for m in at.metric if m.label == "Koszt statków [PLN]")
     assert rent.value == "1\u00a0318\u00a0000"
+
+
+def test_map_radius_units_reach_the_browser_as_text():
+    """pydeck zamienia zwykły napis na wyrażenie "@@=pixels"; nowy Streamlit zalewa wtedy mapę kolorem."""
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    at.button[0].click().run(timeout=30)
+
+    maps = at.get("deck_gl_json_chart")
+    assert maps
+    for chart in maps:
+        assert '"@@=pixels"' not in chart.proto.json
+        assert '"radiusUnits"' in chart.proto.json
+
+
+def test_animation_map_has_no_radius_units_as_expression():
+    source = (Path(APP_PATH).parent / "modules" / "visual.py").read_text(encoding="utf-8")
+    assert 'radius_units="pixels"' not in source
+
+
+def test_every_chart_carries_the_polish_number_format():
+    """Streamlit >= 1.60 wycina formatLocale z usermeta, więc format musi być w samej specyfikacji."""
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    at.button[0].click().run(timeout=30)
+    [b for b in at.button if b.label == "Uruchom symulację wielodniową"][0].click().run(timeout=60)
+
+    charts = at.get("arrow_vega_lite_chart") or at.get("vega_lite_chart")
+    assert len(charts) >= 5
+    for chart in charts:
+        number = json.loads(chart.proto.spec)["config"]["locale"]["number"]
+        assert number["decimal"] == ","
