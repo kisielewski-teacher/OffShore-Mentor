@@ -433,3 +433,37 @@ def test_summary_gives_the_energy_price_so_it_is_not_reported_as_invented():
 
 def test_summary_without_lost_energy_does_not_divide_by_zero():
     assert "MWh" in _summary(lost_mwh=0.0, lost_pln=0.0).to_text()
+
+
+def test_summary_splits_lost_energy_between_planned_and_unplanned():
+    """Regresja: opis słowny nie wystarczył, model dalej przypisywał całość niezaplanowanym."""
+    t = _summary(n_faults=30, planned=19, unplanned=11, lost_mwh=12_928.0, lost_unplanned_mwh=9_000.0).to_text()
+    assert "11 niezaplanowanych usterek: 9\u00a0000 MWh" in t
+    assert "19 zaplanowanych: 3\u00a0928 MWh" in t
+
+
+def test_summary_without_split_still_works():
+    assert "zaplanowanych:" not in _summary().to_text()
+
+
+def test_summary_gives_money_for_both_parts_of_the_split():
+    """Regresja: model sam mnożył MWh przez cenę i dostawał fałszywe ostrzeżenie."""
+    t = _summary(lost_mwh=12_928.0, lost_unplanned_mwh=9_000.0, lost_pln=6_464_000.0).to_text()
+    assert ai_mentor.unsupported_numbers("To 4 500 000 PLN i 1 964 000 PLN.", t) == []
+
+
+def test_app_passes_the_lost_energy_split_to_the_mentor(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    from tests.test_app_smoke import APP_PATH
+
+    seen = []
+    monkeypatch.setattr(ai_mentor, "ai_available", lambda: True)
+    monkeypatch.setattr(ai_mentor, "model_credit", lambda: None)
+    monkeypatch.setattr(ai_mentor, "ask_ai_mentor", lambda summary, q: seen.append(summary) or "ok")
+    at = AppTest.from_file(APP_PATH, default_timeout=120).run()
+    next(b for b in at.button if b.label == "Start symulacji").click().run()
+    at.button(key="ai_ask").click().run()
+    assert not at.exception
+    s = seen[0]
+    assert s.unplanned and 0 < s.lost_unplanned_mwh < s.lost_mwh

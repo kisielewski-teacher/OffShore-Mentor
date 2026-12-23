@@ -41,7 +41,10 @@ def build_summary(n_faults: int, n_vessels: int, seed: int) -> SimulationSummary
         for r in schedule if r["start"] is None
     ])
     lost = total_lost_energy_mwh(faults, schedule, horizon)
+    unplanned_ids = {r["fault_id"] for r in schedule if r["start"] is None}
+    lost_unplanned = total_lost_energy_mwh([by_id[i] for i in unplanned_ids], schedule, horizon)
     return SimulationSummary(
+        lost_unplanned_mwh=lost_unplanned,
         n_faults=n_faults, planned=planned, unplanned=n_faults - planned,
         cost_pln=cost, lost_mwh=lost, lost_pln=lost * 500.0,
         hs_thr=1.5, wind_thr=15.0, n_vessels=n_vessels, weather="Losowa (syntetyczna)", reasons=reasons,

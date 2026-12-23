@@ -1037,11 +1037,17 @@ with tab3:
                 _lost_mwh = total_lost_energy_mwh(
                     m_faults, m_df.to_dict("records"), 14 * 24, p["wind_series"]
                 )
+                _unplanned_ids = set(m_df.loc[m_df["start"].isna(), "fault_id"])
+                _lost_unplanned = total_lost_energy_mwh(
+                    [f for f in m_faults if f.fault_id in _unplanned_ids],
+                    m_df.to_dict("records"), 14 * 24, p["wind_series"]
+                )
                 with st.spinner("Mentor AI myśli... (lokalny model na procesorze może potrwać do 1–2 minut)"):
                     st.session_state.ai_answer = ask_ai_mentor(
                         SimulationSummary(
                             n_faults=len(m_faults), planned=_planned, unplanned=len(m_faults) - _planned,
                             cost_pln=m_cost, lost_mwh=_lost_mwh, lost_pln=_lost_mwh * energy_price,
+                            lost_unplanned_mwh=_lost_unplanned,
                             hs_thr=p["hs_thr"], wind_thr=p["wind_thr"], n_vessels=len(m_vessels),
                             weather=p["weather"], reasons=counts,
                         ),

@@ -101,6 +101,22 @@ class SimulationSummary:
     weather: str
     reasons: Dict[str, int]
     lost_pln: Optional[float] = None
+    lost_unplanned_mwh: Optional[float] = None
+
+    def _lost_split_text(self) -> str:
+        if self.lost_unplanned_mwh is None:
+            return ""
+
+        def part(mwh: float) -> str:
+            text = f"{pl_number(mwh)} MWh"
+            if self.lost_pln is not None and self.lost_mwh:
+                text += f" ({pl_number(mwh * self.lost_pln / self.lost_mwh)} PLN)"
+            return text
+
+        return (
+            f"Z tego na {self.unplanned} niezaplanowanych usterek: {part(self.lost_unplanned_mwh)}, "
+            f"a na {self.planned} zaplanowanych: {part(self.lost_mwh - self.lost_unplanned_mwh)}. "
+        )
 
     def _lost_value_text(self) -> str:
         if self.lost_pln is None:
@@ -121,6 +137,7 @@ class SimulationSummary:
             f"Utracona energia: {pl_number(self.lost_mwh)} MWh. To strata od postojów wszystkich "
             f"{self.n_faults} usterek razem w ciągu 14 dni, także tych z zaplanowaną naprawą (turbina "
             "stoi od zgłoszenia do końca naprawy), a nie tylko niezaplanowanych. "
+            + self._lost_split_text()
             + self._lost_value_text()
             +
             f"Przyczyny, dla których {self.unplanned} usterek nie zaplanowano: {reasons}."
