@@ -48,7 +48,7 @@ def _resp(text="Odpowiedź", stop="end_turn", blocks=None):
 
 def test_summary_text_contains_all_key_numbers():
     t = _summary().to_text()
-    for part in ("19", "11", "1,922,000", "12,928", "1.5", "15", "zajęte innymi naprawami: 7", "Losowa"):
+    for part in ("19", "11", "1\u00a0922\u00a0000", "12\u00a0928", "1,5", "15", "zajęte innymi naprawami: 7", "Losowa"):
         assert part in t
 
 
@@ -73,7 +73,7 @@ def test_happy_path_returns_model_text_and_sends_expected_request():
     assert call["model"] == "claude-opus-5-5" and call["max_tokens"] > 0
     assert call["system"] and "po polsku" in call["system"]
     user = call["messages"][0]["content"]
-    assert "Pytanie ucznia: Dlaczego tyle usterek się nie udało?" in user and "1,922,000" in user
+    assert "Pytanie ucznia: Dlaczego tyle usterek się nie udało?" in user and "1\u00a0922\u00a0000" in user
 
 
 def test_empty_question_does_not_call_api():
@@ -191,7 +191,7 @@ def test_hf_happy_path_sends_expected_request(monkeypatch):
     assert seen["headers"]["Authorization"] == "Bearer hf_secret"
     assert seen["payload"]["model"] == "openai/gpt-oss-20b"
     roles = [m["role"] for m in seen["payload"]["messages"]]
-    assert roles == ["system", "user"] and "1,922,000" in seen["payload"]["messages"][1]["content"]
+    assert roles == ["system", "user"] and "1\u00a0922\u00a0000" in seen["payload"]["messages"][1]["content"]
 
 
 def test_hf_token_never_appears_in_answer_or_errors(monkeypatch):
@@ -371,4 +371,4 @@ def test_ollama_timeout_message(monkeypatch):
 
 
 def test_summary_includes_lost_money_when_given():
-    assert "6,464,000 PLN" in _summary(lost_pln=6_464_000.0).to_text()
+    assert "6\u00a0464\u00a0000 PLN" in _summary(lost_pln=6_464_000.0).to_text()

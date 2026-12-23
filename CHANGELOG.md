@@ -18,6 +18,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Cała aplikacja pokazuje liczby po polsku (`1 318 000`, `1,5 m`): wskaźniki, opisy, tabele, wykresy, suwaki progów i dane dla mentora AI.
 ### Tryb „Mentor”
 
 - Trzy zadania z celem: wybór floty dla stałego scenariusza, z oceną i podpowiedzią.

@@ -14,11 +14,14 @@ from planner.mentor import (
     EXPERIMENTS, FLEET_MAX_PER_TYPE, QUIZ, TASK_DAYS, TASK_FAULTS, TASK_HS_M, TASK_WIND_MS, TASKS,
     diagnose_unplanned, evaluate_task, run_experiment, summarize_reasons,
 )
+from planner.formatting import VEGA_LOCALE, pl_cell, pl_g, pl_number
 from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
 from viz.gantt import gantt_chart
+
+CHART_USERMETA = {"embedOptions": {"formatLocale": VEGA_LOCALE}}
 
 # --- logging setup --------------------------------------------------
 LOG_DIR = os.path.join(os.path.dirname(__file__), "logs")
@@ -274,9 +277,10 @@ if "sim_data" not in st.session_state:
 col1, col2, col3 = st.columns(3)
 with col1:
     n_faults = st.slider("Liczba usterek", 10, 80, 40)
-    hs_thr = st.slider("Próg Hs [m]", 0.5, 3.0, 1.5, 0.1)
+    # select_slider zamiast slider: zwykły suwak pokazuje ułamki tylko z kropką
+    hs_thr = st.select_slider("Próg Hs [m]", [round(0.5 + 0.1 * i, 1) for i in range(26)], value=1.5, format_func=pl_g)
 with col2:
-    wind_thr = st.slider("Próg wiatru [m/s]", 5.0, 20.0, 15.0, 0.5)
+    wind_thr = st.select_slider("Próg wiatru [m/s]", [5.0 + 0.5 * i for i in range(31)], value=15.0, format_func=pl_g)
     _weather_df = load_weather()
     _scenarios = available_scenarios(_weather_df)
     weather_choice = st.selectbox(
@@ -366,21 +370,21 @@ with tab1:
         col_k1.metric("Zaplanowane naprawy", planned)
         col_k2.metric("Niezaplanowane", unplanned)
         col_k3.metric(
-            "Szac. koszt [PLN]", f"{tot_cost:,.0f}",
+            "Szac. koszt [PLN]", pl_number(tot_cost),
             help="Jedna stawka dobowa za każdy dzień pracy statku, bez względu na liczbę napraw.",
         )
         col_k4.metric(
             "Utracona energia [MWh]",
-            f"{lost_mwh:,.0f}",
+            pl_number(lost_mwh),
             help="Suma po godzinach przestoju (od zgłoszenia do końca naprawy): moc turbiny "
             "(8–15 MW) × krzywa mocy przy wietrze w tej godzinie. Usterki niezaplanowane "
             "liczone do końca horyzontu.",
         )
         col_k5.metric(
-            "Strata energii [PLN]", f"{lost_pln:,.0f}",
+            "Strata energii [PLN]", pl_number(lost_pln),
             help="Utracona energia × cena energii z suwaka.",
         )
-        col_k6.metric("Koszt + strata [PLN]", f"{tot_cost + lost_pln:,.0f}")
+        col_k6.metric("Koszt + strata [PLN]", pl_number(tot_cost + lost_pln))
 
         st.markdown("---")
 
@@ -573,8 +577,8 @@ with tab1:
             else "Warunki przekroczone – brak okna dla operacji"
         )
 
-        st.write(f"**Odległość:** {distance_km:.2f} km")
-        st.write(f"**Czas tranzytu (1 strona):** {transit_h:.2f} h")
+        st.write(f"**Odległość:** {pl_number(distance_km, 2)} km")
+        st.write(f"**Czas tranzytu (1 strona):** {pl_number(transit_h, 2)} h")
         st.write(f"**Status pogodowy:** {status}")
 
         # --- ROUTE (static) ---
@@ -635,13 +639,13 @@ with tab1:
                         "vessel_name",
                         "start",
                         "end",
-                        "cost_pln",
+                        alt.Tooltip("cost_pln:Q", format=",.0f"),
                         "priority",
-                        "distance_km",
-                        "transit_h",
+                        alt.Tooltip("distance_km:Q", format=",.2f"),
+                        alt.Tooltip("transit_h:Q", format=",.2f"),
                     ],
                 )
-                .properties(height=450)
+                .properties(height=450, usermeta=CHART_USERMETA)
             )
             st.altair_chart(chart, width="stretch")
         else:
@@ -656,7 +660,7 @@ with tab1:
             "Jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku; statek z dwoma zespołami może pracować całą dobę. "
             "Jeden zespół w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; statek z dwoma zespołami pracuje najwyżej 96 h w tygodniu (po 48 h na zespół)."
         )
-        st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
+        st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})).style.format(pl_cell))
 
         st.markdown("---")
 
@@ -702,13 +706,13 @@ with tab1:
 
             def change(diff, unit=""):
                 # bez zmiany Streamlit rysowałby strzałkę w górę przy „0”
-                return f"{diff:,.0f}{unit}" if round(diff) else None
+                return pl_number(diff) + unit if round(diff) else None
 
             c1, c2, c3 = st.columns(3)
-            c1.metric("Koszt (heurystyka)", f"{tot_cost:,.0f} PLN")
+            c1.metric("Koszt (heurystyka)", pl_number(tot_cost) + " PLN")
             c2.metric(
                 "Koszt (optymalny)",
-                f"{cost_opt:,.0f} PLN",
+                pl_number(cost_opt) + " PLN",
                 delta=change(cost_opt - tot_cost, " PLN"),
                 delta_color="inverse",
             )
@@ -723,15 +727,15 @@ with tab1:
             pln_opt = mwh_opt * energy_price
             e1, e2, e3 = st.columns(3)
             e1.metric(
-                "Utracona energia (optymalny)", f"{mwh_opt:,.0f} MWh",
+                "Utracona energia (optymalny)", pl_number(mwh_opt) + " MWh",
                 delta=change(mwh_opt - lost_mwh, " MWh"), delta_color="inverse",
             )
             e2.metric(
-                "Strata energii (optymalny)", f"{pln_opt:,.0f} PLN",
+                "Strata energii (optymalny)", pl_number(pln_opt) + " PLN",
                 delta=change(pln_opt - lost_pln, " PLN"), delta_color="inverse",
             )
             e3.metric(
-                "Koszt + strata (optymalny)", f"{cost_opt + pln_opt:,.0f} PLN",
+                "Koszt + strata (optymalny)", pl_number(cost_opt + pln_opt) + " PLN",
                 delta=change(cost_opt + pln_opt - tot_cost - lost_pln, " PLN"), delta_color="inverse",
             )
             st.caption(
@@ -752,7 +756,7 @@ with tab1:
                 <div style="margin-top: 0.4rem;">
                     <span class="om-badge om-badge-{tone}">{label}</span>
                     <span style="color: #64748B; font-size: 0.85rem; margin-left: 0.6rem;">
-                        czas: {meta['runtime_s']:.1f}s · kandydatów: {meta['num_candidates']}
+                        czas: {pl_number(meta['runtime_s'], 1)} s · kandydatów: {pl_number(meta['num_candidates'])}
                     </span>
                 </div>
                 """,
@@ -824,12 +828,12 @@ with tab2:
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Rozwiązane naprawy", int(df_snap["resolved_today"].sum()))
         k2.metric("Backlog na koniec horyzontu", int(df_snap["backlog_after"].iloc[-1]))
-        k3.metric("Łączny koszt [PLN]", f"{df_snap['cumulative_cost'].iloc[-1]:,.0f}")
+        k3.metric("Łączny koszt [PLN]", pl_number(df_snap['cumulative_cost'].iloc[-1]))
         if st.session_state.get("rolling_mwh") is not None:
-            k4.metric("Utracona energia [MWh]", f"{st.session_state.rolling_mwh:,.0f}")
+            k4.metric("Utracona energia [MWh]", pl_number(st.session_state.rolling_mwh))
             st.metric(
                 "Wartość utraconej energii [PLN]",
-                f"{st.session_state.rolling_mwh * energy_price:,.0f}",
+                pl_number(st.session_state.rolling_mwh * energy_price),
             )
 
         st.markdown("---")
@@ -839,11 +843,11 @@ with tab2:
             alt.Chart(df_snap)
             .mark_line(point=True)
             .encode(
-                x=alt.X("day:Q", title="Dzień symulacji"),
+                x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("backlog_after:Q", title="Usterki w backlogu"),
                 tooltip=["day", "backlog_after", "new_faults", "resolved_today"],
             )
-            .properties(height=300),
+            .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
         )
 
@@ -864,7 +868,7 @@ with tab2:
                 xOffset="seria:N",
                 tooltip=["day", "seria", "liczba"],
             )
-            .properties(height=300),
+            .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
         )
 
@@ -873,33 +877,28 @@ with tab2:
             alt.Chart(df_snap)
             .mark_line(point=True)
             .encode(
-                x=alt.X("day:Q", title="Dzień symulacji"),
+                x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("cumulative_cost:Q", title="Koszt skumulowany [PLN]"),
-                tooltip=["day", "cumulative_cost", "cost_today"],
+                tooltip=["day", alt.Tooltip("cumulative_cost:Q", format=",.0f"), alt.Tooltip("cost_today:Q", format=",.0f")],
             )
-            .properties(height=300),
+            .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
         )
 
         st.subheader("📅 Harmonogram zrealizowanych napraw (Gantt)")
         chart = gantt_chart(df_committed)
         if chart is not None:
-            st.altair_chart(chart, width="stretch")
+            st.altair_chart(chart.properties(usermeta=CHART_USERMETA), width="stretch")
         else:
             st.info("Brak zrealizowanych napraw dla zadanych parametrów.")
 
         st.subheader("🗒️ Dziennik symulacji")
-        st.dataframe(df_snap)
+        st.dataframe(df_snap.style.format(pl_cell))
     else:
         st.info(
             "Ustaw parametry powyżej i kliknij „Uruchom symulację wielodniową”, "
             "aby zobaczyć jak backlog usterek zmienia się w czasie."
         )
-
-def spaced(value):
-    """Liczba całkowita po polsku: 1 318 000 (przecinek czytnik ekranu bierze za ułamek)."""
-    return f"{value:,.0f}".replace(",", " ")
-
 
 with tab3:
     # Streamlit zawsze ustawia lang="en", przez co czytnik czyta polski tekst angielskim głosem
@@ -911,7 +910,7 @@ with tab3:
         m_faults, m_windows, m_vessels, m_df, m_cost = st.session_state.sim_data
         p = st.session_state.sim_params
         st.caption(
-            f"Analiza dotyczy ostatniej symulacji: Hs ≤ {p['hs_thr']:g} m, wiatr ≤ {p['wind_thr']:g} m/s, "
+            f"Analiza dotyczy ostatniej symulacji: Hs ≤ {pl_g(p['hs_thr'])} m, wiatr ≤ {pl_g(p['wind_thr'])} m/s, "
             f"pogoda: {p['weather']}, liczba statków: {len(m_vessels)}."
         )
 
@@ -975,15 +974,12 @@ with tab3:
             c1, c2, c3 = st.columns(3)
             d_cost, d_mwh = a["cost"] - b["cost"], a["lost_mwh"] - b["lost_mwh"]
             c1.metric("Zaplanowane naprawy", a["planned"], delta or None)
-            c2.metric("Koszt [PLN]", spaced(a["cost"]), spaced(d_cost) if round(d_cost) else None, delta_color="inverse")
-            c3.metric("Utracona energia [MWh]", spaced(a["lost_mwh"]), spaced(d_mwh) if round(d_mwh) else None, delta_color="inverse")
+            c2.metric("Koszt [PLN]", pl_number(a["cost"]), pl_number(d_cost) if round(d_cost) else None, delta_color="inverse")
+            c3.metric("Utracona energia [MWh]", pl_number(a["lost_mwh"]), pl_number(d_mwh) if round(d_mwh) else None, delta_color="inverse")
             d_pln = d_mwh * energy_price  # bieżąca cena z suwaka
-            def signed(value):
-                return ("+" if value >= 0 else "") + spaced(value)
-
             st.write(
-                f"Koszt serwisu {signed(d_cost)} PLN, wartość utraconej energii {signed(d_pln)} PLN, "
-                f"razem **{signed(d_cost + d_pln)} PLN** (minus oznacza zysk)."
+                f"Koszt serwisu {pl_number(d_cost, signed=True)} PLN, wartość utraconej energii {pl_number(d_pln, signed=True)} PLN, "
+                f"razem **{pl_number(d_cost + d_pln, signed=True)} PLN** (minus oznacza zysk)."
             )
             if r_key == "extra_vessel":
                 st.caption("Dodatkowy statek zwiększa koszt dzienny floty, ale skraca przestoje turbin. Porównaj, czy zysk z energii pokrywa wydatek.")
@@ -1019,21 +1015,21 @@ with tab3:
 
     st.markdown("### 4. Zadania z celem: wybierz flotę")
     st.caption(
-        f"Stały scenariusz: {TASK_FAULTS} usterek, {TASK_DAYS} dni, Hs ≤ {TASK_HS_M:g} m, wiatr ≤ {TASK_WIND_MS:g} m/s, "
+        f"Stały scenariusz: {TASK_FAULTS} usterek, {TASK_DAYS} dni, Hs ≤ {pl_g(TASK_HS_M)} m, wiatr ≤ {pl_g(TASK_WIND_MS)} m/s, "
         "plan układa heurystyka. Suwaki z góry strony nie mają tu znaczenia."
     )
     task = st.selectbox("Zadanie", TASKS, format_func=lambda t: t.title, key="task_pick")
     st.write(task.story)
     st.write(
         f"**Cel:** co najmniej {task.min_planned} napraw i koszt statków najwyżej "
-        f"{task.max_rent_pln:,} PLN.".replace(",", " ")
+        f"{pl_number(task.max_rent_pln)} PLN."
     )
     fleet_cols = st.columns(3)
     counts = []
     for i, (col, v) in enumerate(zip(fleet_cols, gen_vessels())):
         counts.append(
             col.radio(
-                f"{v.name}: {v.teams} zesp., {v.speed_kn:g} węzłów, {v.day_cost_pln / 1000:g} tys. PLN/dzień",
+                f"{v.name}: {v.teams} zesp., {pl_g(v.speed_kn)} węzłów, {pl_g(v.day_cost_pln / 1000)} tys. PLN/dzień",
                 range(FLEET_MAX_PER_TYPE + 1), index=1, horizontal=True, key=f"task_fleet_{i}",
             )
         )
@@ -1051,8 +1047,8 @@ with tab3:
             st.write(f"{'✅ Spełnione' if ok else '❌ Niespełnione'}: {text}")
         r1, r2, r3 = st.columns(3)
         r1.metric("Zaplanowane naprawy", f"{result['planned']} z {TASK_FAULTS}")
-        r2.metric("Koszt statków [PLN]", spaced(result["rent"]))
-        r3.metric("Koszt + strata [PLN]", spaced(result["total"]))
+        r2.metric("Koszt statków [PLN]", pl_number(result["rent"]))
+        r3.metric("Koszt + strata [PLN]", pl_number(result["total"]))
 
     st.markdown("### 5. Quiz: heurystyka i solver")
     answers = [

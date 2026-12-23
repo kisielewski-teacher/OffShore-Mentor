@@ -26,6 +26,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
+from planner.formatting import pl_g, pl_number
+
 MODEL = "claude-opus-5-5"
 HF_MODEL = "openai/gpt-oss-20b"  # Apache-2.0, dostępny u kilku dostawców Inference Providers
 HF_URL = "https://router.huggingface.co/v1/chat/completions"
@@ -69,7 +71,6 @@ NO_CREDENTIALS = (
     "(albo zaloguj się przez `ant auth login`) i uruchom aplikację ponownie."
 )
 
-
 REASON_LABELS = {
     "NO_WINDOW": "brak okna pogodowego",
     "AFTER_WINDOWS": "zgłoszenie po ostatnim oknie pogodowym",
@@ -101,13 +102,13 @@ class SimulationSummary:
             f"{REASON_LABELS.get(k, k)}: {v}" for k, v in sorted(self.reasons.items())
         ) or "brak"
         return (
-            f"Pogoda: {self.weather}. Progi: Hs ≤ {self.hs_thr:g} m, wiatr ≤ {self.wind_thr:g} m/s. "
+            f"Pogoda: {self.weather}. Progi: Hs ≤ {pl_g(self.hs_thr)} m, wiatr ≤ {pl_g(self.wind_thr)} m/s. "
             f"Flota: {self.n_vessels} statków. Zgłoszono {self.n_faults} usterek. "
             f"Naprawę zaplanowano dla {self.planned} z nich, a dla pozostałych {self.unplanned} "
             f"nie udało się jej zaplanować (to dwie osobne grupy, razem {self.n_faults}). "
-            f"Koszt: {self.cost_pln:,.0f} PLN. "
-            f"Utracona energia: {self.lost_mwh:,.0f} MWh. "
-            + (f"Wartość utraconej energii: {self.lost_pln:,.0f} PLN. " if self.lost_pln is not None else "")
+            f"Koszt: {pl_number(self.cost_pln)} PLN. "
+            f"Utracona energia: {pl_number(self.lost_mwh)} MWh. "
+            + (f"Wartość utraconej energii: {pl_number(self.lost_pln)} PLN. " if self.lost_pln is not None else "")
             +
             f"Przyczyny, dla których {self.unplanned} usterek nie zaplanowano: {reasons}."
         )

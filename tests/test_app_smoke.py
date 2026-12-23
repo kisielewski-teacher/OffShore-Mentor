@@ -72,8 +72,8 @@ def test_app_survives_real_weather_with_no_good_windows():
     at = AppTest.from_file(APP_PATH)
     at.run(timeout=30)
     _select_weather(at, "Styczeń")
-    next(s for s in at.slider if s.label == "Próg Hs [m]").set_value(0.5)
-    next(s for s in at.slider if s.label == "Próg wiatru [m/s]").set_value(5.0)
+    next(s for s in at.select_slider if s.label == "Próg Hs [m]").set_value(0.5)
+    next(s for s in at.select_slider if s.label == "Próg wiatru [m/s]").set_value(5.0)
     at.run(timeout=30)
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
@@ -105,8 +105,8 @@ def test_mentor_with_no_unplanned_faults_shows_success():
     at = AppTest.from_file(APP_PATH)
     at.run(timeout=30)
     next(s for s in at.slider if s.label == "Liczba usterek").set_value(10)
-    next(s for s in at.slider if s.label == "Próg Hs [m]").set_value(3.0)
-    next(s for s in at.slider if s.label == "Próg wiatru [m/s]").set_value(20.0)
+    next(s for s in at.select_slider if s.label == "Próg Hs [m]").set_value(3.0)
+    next(s for s in at.select_slider if s.label == "Próg wiatru [m/s]").set_value(20.0)
     at.run(timeout=30)
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
@@ -212,4 +212,4 @@ def test_mentor_texts_are_readable_without_seeing_icons_or_layout():
     assert any(t.startswith("✅ Spełnione:") for t in texts)
     assert "Pytanie 2: brak odpowiedzi." in [i.value for i in at.info]
     rent = next(m for m in at.metric if m.label == "Koszt statków [PLN]")
-    assert rent.value == "1 318 000"
+    assert rent.value == "1\u00a0318\u00a0000"

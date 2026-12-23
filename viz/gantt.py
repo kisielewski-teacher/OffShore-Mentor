@@ -32,7 +32,7 @@ def gantt_chart(df: pd.DataFrame):
                 "vessel_name",
                 "start",
                 "end",
-                "cost_pln",
+                alt.Tooltip("cost_pln:Q", format=",.0f"),
                 "priority",
             ],
         )

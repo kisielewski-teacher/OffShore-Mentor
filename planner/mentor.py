@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from planner.formatting import pl_g, pl_number
 from planner.plan import (
     DEFAULT_ENERGY_PRICE_PLN_MWH,
     Fault,
@@ -61,8 +62,8 @@ def diagnose_unplanned(
     if not good:
         return (
             "NO_WINDOW",
-            f"W całym horyzoncie nie ma okna pogodowego z Hs ≤ {hs_thr:g} m i wiatrem "
-            f"≤ {wind_thr:g} m/s. Rozważ łagodniejsze progi albo inny okres.",
+            f"W całym horyzoncie nie ma okna pogodowego z Hs ≤ {pl_g(hs_thr)} m i wiatrem "
+            f"≤ {pl_g(wind_thr)} m/s. Rozważ łagodniejsze progi albo inny okres.",
         )
     crews = [
         v for v in vessels
@@ -230,7 +231,7 @@ def evaluate_task(task: Task, counts: Sequence[int]) -> Dict:
     )
     goals = [
         (f"co najmniej {task.min_planned} z {TASK_FAULTS} napraw", result["planned"] >= task.min_planned),
-        (f"statki za najwyżej {task.max_rent_pln:,} PLN".replace(",", " "), result["cost"] <= task.max_rent_pln),
+        (f"statki za najwyżej {pl_number(task.max_rent_pln)} PLN", result["cost"] <= task.max_rent_pln),
     ]
     return {
         "planned": result["planned"],
