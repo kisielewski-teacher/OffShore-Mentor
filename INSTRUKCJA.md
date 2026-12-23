@@ -240,19 +240,19 @@ Najeżdżając kursorem na belkę, zobaczysz szczegółowy tooltip:
 
 | Pole | Opis |
 | --- | --- |
-| `fault_id` | Identyfikator usterki |
-| `turbine_id` | Turbina |
-| `vessel_name` | Przydzielony statek |
-| `start` / `end` | Godzina startu i zakończenia [h] |
-| `cost_pln` | Koszt tej operacji [PLN] |
-| `distance_km` | Odległość od portu |
-| `transit_h` | Czas tranzytu (1 kierunek) |
+| Usterka | Identyfikator usterki |
+| Turbina | Uszkodzona turbina |
+| Statek | Przydzielony statek |
+| Start [h] / Koniec [h] | Godzina startu i zakończenia |
+| Koszt [PLN] | Dniówka statku (przy pierwszej naprawie danego dnia) |
+| Odległość [km] | Odległość od portu |
+| Rejs w jedną stronę [h] | Czas tranzytu (1 kierunek) |
 
 ---
 
 ### Tabela harmonogramu
 
-Pełna tabela wszystkich usterek z wynikami planowania. Usterki bez przydzielonego statku mają puste pola `start`, `end`, `vessel_name` i notatkę `niezaplanowane (brak okna/zasobu)`.
+Pełna tabela wszystkich usterek z wynikami planowania. Usterki bez przydzielonego statku mają „—” w kolumnach „Start [h]”, „Koniec [h]” i „Statek” oraz uwagę `niezaplanowane (brak okna/zasobu)`.
 
 ---
 
@@ -322,12 +322,12 @@ Zdarzenie serwisowe na turbinie. Parametry:
 
 | Pole | Opis |
 | --- | --- |
-| `fault_id` | Unikalny identyfikator (np. F001) |
-| `turbine_id` | Identyfikator turbiny (np. T001) |
-| `reported_h` | Godzina zgłoszenia usterki od startu horyzontu |
-| `repair_hours` | Szacowany czas naprawy na miejscu [h] |
-| `priority` | Priorytet 1 (najwyższy) – 3 (najniższy) |
-| `lat`, `lon` | Współrzędne geograficzne turbiny |
+| Usterka | Unikalny identyfikator (np. F001) |
+| Turbina | Identyfikator turbiny (np. T001) |
+| Godzina zgłoszenia | Od startu horyzontu [h] |
+| Czas naprawy | Szacowany czas pracy na miejscu [h] |
+| Priorytet | 1 (najwyższy) – 3 (najniższy) |
+| Położenie | Współrzędne geograficzne turbiny |
 
 ### Okno pogodowe (Weather Window)
 
@@ -335,10 +335,10 @@ Przedział czasu, w którym warunki morskie są bezpieczne dla operacji serwisow
 
 | Pole | Opis |
 | --- | --- |
-| `win_id` | Identyfikator okna (np. W001) |
-| `start` / `end` | Początek i koniec okna [h] |
-| `hs_m` | Wysokość fali znaczącej [m] |
-| `wind_ms` | Prędkość wiatru [m/s] |
+| Okno pogodowe | Identyfikator okna (np. W001) |
+| Początek i koniec | Godziny od startu horyzontu [h] |
+| Hs | Wysokość fali znaczącej [m] |
+| Wiatr | Prędkość wiatru [m/s] |
 
 Okno jest **sprzyjające**, gdy `hs_m ≤ Próg Hs` i `wind_ms ≤ Próg wiatru`.
 

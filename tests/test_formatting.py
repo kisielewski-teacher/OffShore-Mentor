@@ -76,3 +76,20 @@ def test_app_shows_no_english_number_format():
     visible = [re.sub(r"(?s)<(style|script)>.*?</\1>|<[^>]+>", "", t) for t in texts]
     bad = [t for t in visible if ENGLISH.search(t)]
     assert not bad
+
+
+def test_tables_have_polish_column_names():
+    from streamlit.testing.v1 import AppTest
+
+    from planner.formatting import COLUMN_LABELS
+    from planner.simulate import _SCHEDULE_COLUMNS
+    from tests.test_app_smoke import APP_PATH
+
+    at = AppTest.from_file(APP_PATH, default_timeout=120).run()
+    next(b for b in at.button if b.label == "Start symulacji").click().run()
+    at.button(key="roll_run_btn").click().run()
+    assert not at.exception
+    assert set(_SCHEDULE_COLUMNS) | {"note", "power_mw"} <= set(COLUMN_LABELS)
+    columns = [str(c) for table in at.dataframe for c in table.value.columns]
+    assert "Usterka" in columns and "Dzień" in columns
+    assert not [c for c in columns if "_" in c or c in COLUMN_LABELS]

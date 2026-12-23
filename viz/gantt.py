@@ -1,6 +1,8 @@
 import altair as alt
 import pandas as pd
 
+from planner.formatting import COLUMN_LABELS
+
 
 def gantt_chart(df: pd.DataFrame):
     """
@@ -27,14 +29,10 @@ def gantt_chart(df: pd.DataFrame):
             y=alt.Y("fault_id:N", title="Usterka", sort=None),
             color=alt.Color("vessel_name:N", title="Statek"),
             tooltip=[
-                "fault_id",
-                "turbine_id",
-                "vessel_name",
-                "start",
-                "end",
-                alt.Tooltip("cost_pln:Q", format=",.0f"),
-                "priority",
-            ],
+                alt.Tooltip(field, title=COLUMN_LABELS[field])
+                for field in ("fault_id", "turbine_id", "vessel_name", "start", "end", "priority")
+            ]
+            + [alt.Tooltip("cost_pln:Q", title=COLUMN_LABELS["cost_pln"], format=",.0f")],
         )
         .properties(height=450)
     )

@@ -412,10 +412,10 @@ def story_part2(data):
     s += chapter("7. Usterka, priorytet, okno pogodowe, progi")
     s.append(P("<b>Usterka</b> — zdarzenie serwisowe na konkretnej turbinie. Każda ma:"))
     s += table(["Pole", "Znaczenie"], [
-        ["fault_id", "numer usterki, np. F001"], ["turbine_id", "uszkodzona turbina, np. T001"],
-        ["reported_h", "godzina zgłoszenia (od startu symulacji)"], ["repair_hours", "czas naprawy na miejscu [h]"],
-        ["priority", "1 = najpilniejsze, 3 = najmniej pilne"], ["power_mw", "moc turbiny [MW]"],
-        ["lat, lon", "współrzędne turbiny"]], [0.25, 0.75])
+        ["Usterka", "numer usterki, np. F001"], ["Turbina", "uszkodzona turbina, np. T001"],
+        ["Godzina zgłoszenia", "liczona od startu symulacji [h]"], ["Czas naprawy", "praca na miejscu [h]"],
+        ["Priorytet", "1 = najpilniejsze, 3 = najmniej pilne"], ["Moc turbiny", "[MW]"],
+        ["Położenie", "współrzędne turbiny"]], [0.25, 0.75])
     s.append(P("<b>Okno pogodowe</b> — przedział czasu, w którym morze jest na tyle spokojne, że statek może "
                "bezpiecznie dopłynąć i pracować. Poza oknem operacji się nie planuje."))
     s += picture(str(IMG / "okna.png"), "Rys. 1 — Okna pogodowe na osi czasu: zielone pola to okresy, w których "

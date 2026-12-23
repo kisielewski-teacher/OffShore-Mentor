@@ -14,7 +14,7 @@ from planner.mentor import (
     EXPERIMENTS, FLEET_MAX_PER_TYPE, QUIZ, TASK_DAYS, TASK_FAULTS, TASK_HS_M, TASK_WIND_MS, TASKS,
     diagnose_unplanned, evaluate_task, run_experiment, summarize_reasons,
 )
-from planner.formatting import VEGA_LOCALE, pl_cell, pl_g, pl_number
+from planner.formatting import COLUMN_LABELS, VEGA_LOCALE, pl_cell, pl_g, pl_number
 from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
@@ -22,6 +22,18 @@ from modules import visual
 from viz.gantt import gantt_chart
 
 CHART_USERMETA = {"embedOptions": {"formatLocale": VEGA_LOCALE}}
+
+def show_table(df):
+    """Tabela z polskimi nagłówkami, polskim zapisem liczb i „—” zamiast „None”."""
+    st.dataframe(df.rename(columns=COLUMN_LABELS).style.format(pl_cell), placeholder="—")
+
+
+def tip(field, fmt=None):
+    """Dymek wykresu z polską nazwą pola."""
+    if fmt:
+        return alt.Tooltip(f"{field}:Q", title=COLUMN_LABELS[field], format=fmt)
+    return alt.Tooltip(field, title=COLUMN_LABELS[field])
+
 
 # --- logging setup --------------------------------------------------
 LOG_DIR = os.path.join(os.path.dirname(__file__), "logs")
@@ -634,15 +646,15 @@ with tab1:
                     y=alt.Y("fault_id:N", title="Usterka", sort=None),
                     color=alt.Color("vessel_name:N", title="Statek"),
                     tooltip=[
-                        "fault_id",
-                        "turbine_id",
-                        "vessel_name",
-                        "start",
-                        "end",
-                        alt.Tooltip("cost_pln:Q", format=",.0f"),
-                        "priority",
-                        alt.Tooltip("distance_km:Q", format=",.2f"),
-                        alt.Tooltip("transit_h:Q", format=",.2f"),
+                        tip("fault_id"),
+                        tip("turbine_id"),
+                        tip("vessel_name"),
+                        tip("start"),
+                        tip("end"),
+                        tip("cost_pln", ",.0f"),
+                        tip("priority"),
+                        tip("distance_km", ",.2f"),
+                        tip("transit_h", ",.2f"),
                     ],
                 )
                 .properties(height=450, usermeta=CHART_USERMETA)
@@ -660,7 +672,7 @@ with tab1:
             "Jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku; statek z dwoma zespołami może pracować całą dobę. "
             "Jeden zespół w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; statek z dwoma zespołami pracuje najwyżej 96 h w tygodniu (po 48 h na zespół)."
         )
-        st.dataframe(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})).style.format(pl_cell))
+        show_table(df.assign(power_mw=df["fault_id"].map({f.fault_id: f.power_mw for f in faults})))
 
         st.markdown("---")
 
@@ -845,7 +857,7 @@ with tab2:
             .encode(
                 x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("backlog_after:Q", title="Usterki w backlogu"),
-                tooltip=["day", "backlog_after", "new_faults", "resolved_today"],
+                tooltip=[tip("day"), tip("backlog_after"), tip("new_faults"), tip("resolved_today")],
             )
             .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
@@ -858,6 +870,7 @@ with tab2:
             var_name="seria",
             value_name="liczba",
         )
+        long_df["seria"] = long_df["seria"].map(COLUMN_LABELS)
         st.altair_chart(
             alt.Chart(long_df)
             .mark_bar()
@@ -866,7 +879,7 @@ with tab2:
                 y=alt.Y("liczba:Q", title="Liczba usterek"),
                 color=alt.Color("seria:N", title="Seria"),
                 xOffset="seria:N",
-                tooltip=["day", "seria", "liczba"],
+                tooltip=[tip("day"), alt.Tooltip("seria", title="Seria"), alt.Tooltip("liczba", title="Liczba")],
             )
             .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
@@ -879,7 +892,7 @@ with tab2:
             .encode(
                 x=alt.X("day:Q", title="Dzień symulacji", axis=alt.Axis(tickMinStep=1, format="d")),
                 y=alt.Y("cumulative_cost:Q", title="Koszt skumulowany [PLN]"),
-                tooltip=["day", alt.Tooltip("cumulative_cost:Q", format=",.0f"), alt.Tooltip("cost_today:Q", format=",.0f")],
+                tooltip=[tip("day"), tip("cumulative_cost", ",.0f"), tip("cost_today", ",.0f")],
             )
             .properties(height=300, usermeta=CHART_USERMETA),
             width="stretch",
@@ -893,7 +906,7 @@ with tab2:
             st.info("Brak zrealizowanych napraw dla zadanych parametrów.")
 
         st.subheader("🗒️ Dziennik symulacji")
-        st.dataframe(df_snap.style.format(pl_cell))
+        show_table(df_snap)
     else:
         st.info(
             "Ustaw parametry powyżej i kliknij „Uruchom symulację wielodniową”, "

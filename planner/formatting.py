@@ -31,3 +31,26 @@ def pl_cell(value):
     if math.isnan(value):
         return ""
     return pl_number(value, 0 if float(value).is_integer() else 2)
+
+# nazwy kolumn z kodu -> nagłówki widoczne dla ucznia (tabele, dymki wykresów)
+COLUMN_LABELS = {
+    "fault_id": "Usterka",
+    "turbine_id": "Turbina",
+    "start": "Start [h]",
+    "end": "Koniec [h]",
+    "vessel_id": "Nr statku",
+    "vessel_name": "Statek",
+    "cost_pln": "Koszt [PLN]",
+    "priority": "Priorytet",
+    "distance_km": "Odległość [km]",
+    "transit_h": "Rejs w jedną stronę [h]",
+    "win_id": "Okno pogodowe",
+    "note": "Uwagi",
+    "power_mw": "Moc turbiny [MW]",
+    "day": "Dzień",
+    "new_faults": "Nowe usterki",
+    "resolved_today": "Naprawione",
+    "backlog_after": "Backlog po dniu",
+    "cost_today": "Koszt dnia [PLN]",
+    "cumulative_cost": "Koszt narastająco [PLN]",
+}
