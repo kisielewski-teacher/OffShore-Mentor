@@ -8,7 +8,6 @@ from planner.plan import (
     CAPACITY_FACTOR,
     TURBINE_POWERS_MW,
     Fault,
-    Vessel,
     capacity_factor,
     gen_faults,
     gen_vessels,

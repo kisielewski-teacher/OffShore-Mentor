@@ -1,3 +1,4 @@
+import pulp
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -329,5 +330,41 @@ def test_solver_improves_heuristic_on_large_model():
     )
     assert total(schedule, cost) < 0.95 * total(*heuristic)
     assert meta["status"] == "time_limit"
+    assert_schedule_invariants(faults, windows, vessels, schedule, cost)
+    assert_crew_rest(schedule, vessels)
+
+
+@pytest.mark.parametrize("n", [5, 30])  # model liczony w całości i częściami
+def test_solver_crash_keeps_heuristic_plan(monkeypatch, n):
+    def crash(self, lp, **kwargs):
+        raise pulp.PulpSolverError("CBC padł")
+
+    monkeypatch.setattr(pulp.PULP_CBC_CMD, "actualSolve", crash)
+    faults, vessels, data = gen_faults(n), gen_vessels(), load_weather()
+    windows = windows_from_weather(data, available_scenarios(data)["Lipiec 2024"], 14, 1.5, 15.0)
+    heuristic, heuristic_cost = plan_repairs(faults, windows, vessels)
+    schedule, cost, meta = solve_optimal_schedule(faults, windows, vessels)
+    assert meta["status"] == "time_limit"
+    assert sum(r["start"] is not None for r in schedule) == sum(r["start"] is not None for r in heuristic)
+    assert cost == heuristic_cost
+    assert_schedule_invariants(faults, windows, vessels, schedule, cost)
+
+
+def test_solver_improves_heuristic_when_crews_are_the_bottleneck():
+    """Lipiec 2024, 40 usterek: pogoda dobra, brakuje godzin załóg."""
+    faults, vessels, data = gen_faults(40), gen_vessels(), load_weather()
+    start = available_scenarios(data)["Lipiec 2024"]
+    windows = windows_from_weather(data, start, 14, 1.5, 15.0)
+    wind = wind_from_weather(data, start, 14)
+
+    def total(schedule, cost):
+        return cost + 500 * total_lost_energy_mwh(faults, schedule, 336, wind)
+
+    heuristic, heuristic_cost = plan_repairs(faults, windows, vessels)
+    schedule, cost, _ = solve_optimal_schedule(
+        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind
+    )
+    assert total(schedule, cost) < 0.97 * total(heuristic, heuristic_cost)
+    assert unassigned_weighted_count(faults, schedule) <= unassigned_weighted_count(faults, heuristic)
     assert_schedule_invariants(faults, windows, vessels, schedule, cost)
     assert_crew_rest(schedule, vessels)

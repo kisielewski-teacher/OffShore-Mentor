@@ -174,11 +174,13 @@ def _improve_by_parts(
     deadline: float,
     part_limit_s: float,
 ) -> List[int]:
-    """Zaczyna od planu `start` i po kolei zwalnia część decyzji (dwa statki,
-    potem jeden tydzień), resztę trzymając bez zmian. Kończy po `deadline`
+    """Zaczyna od planu `start` i po kolei zwalnia część decyzji (jeden statek,
+    dwa statki, potem jeden tydzień), resztę trzymając bez zmian. Kończy po `deadline`
     albo gdy żadna część nie daje już poprawy.
     """
     parts = [
+        [c["vessel_id"] == v.vessel_id for c in candidates] for v in vessels
+    ] + [
         [c["vessel_id"] != v.vessel_id for c in candidates] for v in vessels
     ] + [
         [c["start"] // WEEK_HOURS == week for c in candidates]
@@ -190,7 +192,11 @@ def _improve_by_parts(
         kept = set(best)
         for i, free in enumerate(parts[turn % len(parts)]):
             x[i].lowBound, x[i].upBound = (0, 1) if free else (int(i in kept),) * 2
-        prob.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=part_limit_s))
+        try:
+            prob.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=part_limit_s))
+        except pulp.PulpSolverError:
+            logger.exception("CBC nie policzył części planu")
+            break
         turn += 1
         without_gain += 1
         if prob.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible):
@@ -420,20 +426,8 @@ def solve_optimal_schedule(
             if not solved or _objective(hint) < _objective(chosen) - 1e-6:
                 chosen, status = hint, "time_limit"
     except Exception:
-        logger.exception("Solver PuLP/CBC nie powiódł się")
-        schedule = _unassigned_rows(assigned_ids=set())
-        meta = {
-            "status": "infeasible",
-            "runtime_s": time.perf_counter() - t0,
-            "objective_value": None,
-            "unassigned_weighted": unassigned_weighted_count(faults, schedule),
-            "num_candidates": len(candidates),
-            "num_faults": len(faults),
-            "num_vessels": len(vessels),
-            "time_limit_s": time_limit_s,
-            "big_m": big_m,
-        }
-        return schedule, 0.0, meta
+        logger.exception("Solver PuLP/CBC nie powiódł się, zostaje plan heurystyki")
+        chosen, status = hint, "time_limit"
 
     assigned_ids = {candidates[i]["fault_id"] for i in chosen}
 

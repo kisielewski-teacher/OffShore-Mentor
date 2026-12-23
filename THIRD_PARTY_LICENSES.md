@@ -25,6 +25,7 @@ realizuje).
 | --- | --- | --- | --- |
 | [ruff](https://docs.astral.sh/ruff) | 0.15.0 | MIT | Tylko lint/format podczas developmentu |
 | [pytest](https://pytest.org) | 9.1.1 | MIT | Tylko testy |
+| [pytest-xdist](https://github.com/pytest-dev/pytest-xdist) | 3.9.0 | MIT | Tylko testy (równoległe uruchamianie; zależność execnet, MIT) |
 | [hypothesis](https://hypothesis.works) | 6.168.0 | MPL-2.0 | Tylko testy property-based. MPL-2.0 jest copyleftem plikowym — dotyczyłby tylko modyfikacji plików samej biblioteki hypothesis, których projekt nie modyfikuje. Ponieważ narzędzie to nie trafia do dystrybuowanego produktu, nie nakłada żadnych zobowiązań na kod aplikacji |
 
 ## Pakiet opcjonalny (Mentor AI)

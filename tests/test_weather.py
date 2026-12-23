@@ -1,10 +1,9 @@
 """Testy scenariusza na realnych danych pogodowych."""
-import math
 
 import pandas as pd
 import pytest
 
-from planner.plan import Window, feasible, gen_faults, gen_vessels, plan_repairs
+from planner.plan import feasible, gen_faults, gen_vessels, plan_repairs
 from planner.weather import (
     available_scenarios,
     load_weather,

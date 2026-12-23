@@ -601,7 +601,7 @@ def story_part4():
                  "Najpierw maksymalizuje liczbę napraw ważoną pilnością (priorytet 1 = 3, 2 = 2, 3 = 1), potem "
                  "minimalizuje koszt statków razem z wartością utraconej energii.",
                  f"Limit: {SOLVER_TIME_LIMIT_S:g} s i {SOLVER_MAX_FAULTS} usterek. Gdy nie zdąży znaleźć nic lepszego, "
-                 "oddaje plan heurystyki. Przy dużym modelu solver nie liczy wszystkiego naraz: zaczyna od planu heurystyki i poprawia go częściami (dwa statki, potem jeden tydzień).")
+                 "oddaje plan heurystyki. Przy dużym modelu solver nie liczy wszystkiego naraz: zaczyna od planu heurystyki i poprawia go częściami (jeden statek, dwa statki, potem jeden tydzień).")
     s += section("16.3 Symulacja wielodniowa (planner/simulate.py)")
     s += bullets("Dzień po dniu dodaje do backlogu usterki zgłoszone tego dnia.",
                  "Planuje backlog heurystyką od bieżącej godziny; zajętość statków przechodzi na kolejne dni.",
