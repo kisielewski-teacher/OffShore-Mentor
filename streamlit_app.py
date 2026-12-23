@@ -275,7 +275,8 @@ with col3:
     anim_speed = st.slider("Szybkość animacji [kl/s]", 1, 20, 8)
     energy_price = st.slider(
         "Cena energii [PLN/MWh]", 200, 1000, int(DEFAULT_ENERGY_PRICE_PLN_MWH), 10,
-        help="Założenie do ćwiczeń: po tej cenie liczona jest wartość utraconej energii.",
+        help="Po tej cenie liczona jest wartość utraconej energii. Domyślne 500 zł to zaokrąglenie z pierwszej "
+             "polskiej aukcji offshore (URE, grudzień 2025: 477–492 zł/MWh).",
     )
     run_sim = st.button("Start symulacji")
 
@@ -684,18 +685,22 @@ with tab1:
             planned_opt = sum(1 for r in sched_opt if r["start"] is not None)
             unplanned_opt = len(sched_opt) - planned_opt
 
+            def change(diff, unit=""):
+                # bez zmiany Streamlit rysowałby strzałkę w górę przy „0”
+                return f"{diff:,.0f}{unit}" if round(diff) else None
+
             c1, c2, c3 = st.columns(3)
             c1.metric("Koszt (heurystyka)", f"{tot_cost:,.0f} PLN")
             c2.metric(
                 "Koszt (optymalny)",
                 f"{cost_opt:,.0f} PLN",
-                delta=f"{cost_opt - tot_cost:,.0f} PLN",
+                delta=change(cost_opt - tot_cost, " PLN"),
                 delta_color="inverse",
             )
             c3.metric(
                 "Niezaplanowane (optymalny)",
                 unplanned_opt,
-                delta=unplanned_opt - unplanned,
+                delta=change(unplanned_opt - unplanned),
                 delta_color="inverse",
             )
 
@@ -704,15 +709,15 @@ with tab1:
             e1, e2, e3 = st.columns(3)
             e1.metric(
                 "Utracona energia (optymalny)", f"{mwh_opt:,.0f} MWh",
-                delta=f"{mwh_opt - lost_mwh:,.0f} MWh", delta_color="inverse",
+                delta=change(mwh_opt - lost_mwh, " MWh"), delta_color="inverse",
             )
             e2.metric(
                 "Strata energii (optymalny)", f"{pln_opt:,.0f} PLN",
-                delta=f"{pln_opt - lost_pln:,.0f} PLN", delta_color="inverse",
+                delta=change(pln_opt - lost_pln, " PLN"), delta_color="inverse",
             )
             e3.metric(
                 "Koszt + strata (optymalny)", f"{cost_opt + pln_opt:,.0f} PLN",
-                delta=f"{cost_opt + pln_opt - tot_cost - lost_pln:,.0f} PLN", delta_color="inverse",
+                delta=change(cost_opt + pln_opt - tot_cost - lost_pln, " PLN"), delta_color="inverse",
             )
             st.caption(
                 "Solver najpierw maksymalizuje liczbę pilnych napraw, a dopiero potem "

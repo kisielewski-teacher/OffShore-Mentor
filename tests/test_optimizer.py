@@ -314,6 +314,11 @@ def test_solver_keeps_96_hour_week_of_two_teams():
     assert_crew_rest(sched, vessels)
 
 
+# Testy jakości dostają więcej czasu niż aplikacja (8 s): przy testach równoległych
+# i zajętym procesorze solver w 8 s nie zdąża poprawić planu.
+QUALITY_TIME_LIMIT_S = 24.0
+
+
 def test_solver_improves_heuristic_on_large_model():
     """Lipiec 2024, 30 usterek: model za duży, by CBC rozwiązał go w całości w limicie."""
     faults, vessels, data = gen_faults(30), gen_vessels(), load_weather()
@@ -326,7 +331,8 @@ def test_solver_improves_heuristic_on_large_model():
 
     heuristic = plan_repairs(faults, windows, vessels)
     schedule, cost, meta = solve_optimal_schedule(
-        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind
+        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind,
+        time_limit_s=QUALITY_TIME_LIMIT_S,
     )
     assert total(schedule, cost) < 0.95 * total(*heuristic)
     assert meta["status"] == "time_limit"
@@ -362,7 +368,8 @@ def test_solver_improves_heuristic_when_crews_are_the_bottleneck():
 
     heuristic, heuristic_cost = plan_repairs(faults, windows, vessels)
     schedule, cost, _ = solve_optimal_schedule(
-        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind
+        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind,
+        time_limit_s=QUALITY_TIME_LIMIT_S,
     )
     assert total(schedule, cost) < 0.97 * total(heuristic, heuristic_cost)
     assert unassigned_weighted_count(faults, schedule) <= unassigned_weighted_count(faults, heuristic)

@@ -311,15 +311,18 @@ def plan_repairs(
 # nie znamy wiatru w danej godzinie (brak serii lub brak pomiaru).
 CAPACITY_FACTOR = 0.45
 
-# Uproszczona krzywa mocy turbiny [m/s na wysokości piasty].
+# Uproszczona krzywa mocy turbiny [m/s na wysokości piasty]. Wartości jak w turbinach
+# referencyjnych: DTU 10 MW (4 / 11,4 / 25, piasta 119 m) i IEA 15 MW (3 / 10,59 / 25,
+# piasta 150 m; raport NREL/TP-5000-75698).
 CUT_IN_MS = 3.0
 RATED_MS = 11.5
 CUT_OUT_MS = 25.0
 # Wiatr w danych jest z 10 m; na piaście (ok. 140 m) wieje mocniej (prawo potęgowe,
-# wykładnik 0,11 typowy dla otwartego morza).
+# wykładnik 0,11 dla otwartego morza: Hsu i in. 1994, J. Appl. Meteorol. 33).
 HUB_WIND_FACTOR = (140 / 10) ** 0.11
 
-# Cena energii to założenie do ćwiczeń, użytkownik może ją zmienić w aplikacji.
+# Zaokrąglenie z pierwszej polskiej aukcji offshore (URE, 17.12.2025: 476,88-492,32
+# zł/MWh). To cena wsparcia, nie rynkowa; użytkownik może ją zmienić w aplikacji.
 DEFAULT_ENERGY_PRICE_PLN_MWH = 500.0
 
 

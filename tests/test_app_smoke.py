@@ -175,3 +175,14 @@ def test_default_scenario_has_something_to_diagnose_and_allows_solver():
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert int(_metric(at, "Niezaplanowane")) > 0
     assert not next(b for b in at.button if b.key == "solve_optimal_btn").disabled
+
+
+def test_comparison_shows_no_arrow_when_nothing_changes():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    next(s for s in at.slider if s.label == "Liczba usterek").set_value(10)
+    next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
+    next(b for b in at.button if b.key == "solve_optimal_btn").click().run(timeout=60)
+    deltas = {m.label: m.delta for m in at.metric if "optymalny" in m.label}
+    assert deltas
+    assert not [d for d in deltas.values() if d.split()[:1] in (["0"], ["-0"])], deltas

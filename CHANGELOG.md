@@ -32,6 +32,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Solver przy dużym modelu poprawia plan heurystyki częściami, więc częściej znajduje tańszy plan w limicie czasu.
 - Awaria solvera CBC zostawia plan heurystyki zamiast wyniku „brak rozwiązania”.
 - Testy uruchamiają się równolegle (`pytest-xdist`).
+- Źródła dla domyślnej ceny energii (aukcja offshore URE, grudzień 2025), krzywej mocy i przeliczenia wiatru.
+- Porównanie z solverem nie pokazuje strzałki, gdy wartość się nie zmienia.
+- Nowe zrzuty ekranu; skrypt `testy/zrzuty.js`.
 - Usunięty przełącznik „Dzień pracy = 8h”.
 - Nowe wydanie podręcznika ucznia, budowane skryptem `tools/podrecznik.py`.
 - Domyślna liczba usterek to 40 (było 30), żeby w domyślnym scenariuszu było co analizować.

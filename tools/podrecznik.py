@@ -361,8 +361,9 @@ def story_part1():
             "przy wietrze w tej godzinie. Jeśli usterki nie zaplanowano, liczymy do końca horyzontu, więc to "
             "dolne oszacowanie.")
     s += qa(f"Skąd cena {PRICE} PLN/MWh?",
-            "To założenie do ćwiczeń, nie notowanie rynkowe. Można ją zmienić suwakiem i od razu zobaczyć wpływ "
-            "na wynik.")
+            "W pierwszej polskiej aukcji dla morskich farm (17 grudnia 2025) zwycięskie oferty miały od 476,88 do "
+            "492,32 zł/MWh (źródło: Urząd Regulacji Energetyki). To gwarantowana cena wsparcia, nie notowanie "
+            "giełdowe. Suwakiem można ją zmienić i od razu zobaczyć wpływ na wynik.")
     s += qa("Dlaczego heurystyka nie zawsze jest optymalna?",
             "Bo układa plan po jednej usterce i nie cofa decyzji. Jest za to bardzo szybka i radzi sobie z "
             f"setkami usterek, a solver ma limit {SOLVER_TIME_LIMIT_S:g} s i {SOLVER_MAX_FAULTS} usterek.")
@@ -433,7 +434,9 @@ def story_part2(data):
                "dnia to jedna dniówka, dlatego opłaca się je łączyć."))
     s.append(P("<b>Krzywa mocy</b> — turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a "
                "powyżej 25 m/s się wyłącza. Wiatr z danych (10 m nad morzem) jest przeliczany na wysokość piasty "
-               "(ok. 140 m), gdzie wieje ok. 1,34 raza mocniej."))
+               "(ok. 140 m), gdzie wieje ok. 1,34 raza mocniej (prawo potęgowe z wykładnikiem 0,11 dla otwartego morza; "
+               "Hsu i in., 1994). Krzywa jest uproszczona: turbiny referencyjne 10 i 15 MW ruszają przy 3–4 m/s, "
+               "pełną moc dają przy 10,6–11,4 m/s i wyłączają się przy 25 m/s (DTU, NREL)."))
     s.append(P("<b>Utracona energia [MWh]</b> — tyle, ile turbina wyprodukowałaby od zgłoszenia usterki do końca "
                "naprawy. <b>Strata energii [PLN]</b> — ta energia razy cena. <b>Koszt + strata</b> — pełny "
                "rachunek: statki plus niesprzedany prąd."))
@@ -608,11 +611,13 @@ def story_part4():
                  "Zatwierdza naprawy zaczynające się dziś; późniejsze wracają do backlogu i mogą być przeplanowane.",
                  "Zapisuje dla każdego dnia: nowe i rozwiązane usterki, backlog i koszt.")
     s += chapter("17. Uproszczenia modelu — warto je znać")
-    s += bullets("Załogi mają tylko limit dobowy; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
+    s += bullets("Załogi mają tylko limity godzin; nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.",
                  "Przy dwóch zespołach program pilnuje tylko sumy 96 h w tygodniu; nie rozdziela pracy między zespoły "
                  "i nie sprawdza odpoczynku każdego z nich.",
                  "Stawka dobowa jest taka sama niezależnie od liczby przepracowanych godzin.",
-                 "Cena energii jest stała i przyjęta do ćwiczeń.",
+                 "Cena energii jest stała przez cały horyzont; prawdziwa zmienia się co godzinę.",
+                 "Przy pogodzie losowej wiatr poza oknami pogodowymi jest zmyślony (8–22 m/s), więc utracona energia "
+                 "z tych godzin jest umowna. Pogoda rzeczywista tego problemu nie ma.",
                  "Pogoda z danych to wartość modelu dla obszaru ok. 5 km, nie pomiar z boi.",
                  "Strata dla niezaplanowanych usterek kończy się na końcu horyzontu, więc jest zaniżona.")
     s += chapter("18. Ściąga pojęć")
