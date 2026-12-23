@@ -24,6 +24,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Quiz z 5 pytaniami o heurystykę i solver, z wyjaśnieniami.
 - Lepsza dostępność: ciemniejsze przyciski (kontrast WCAG AA), cele dotykowe 44 px, widoczny fokus.
 - Test dostępności `testy/dostepnosc.js`.
+- Czytnik ekranu: strona ma język polski, wynik celu i numery pytań są podane słowami, kwoty bez przecinków, bez angielskich odnośników przy nagłówkach.
 
 ### Model utraconej energii
 

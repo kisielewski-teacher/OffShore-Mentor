@@ -216,6 +216,9 @@ st.markdown(
     div[data-testid="stRadio"] label[data-baseweb="radio"] { min-height: 44px; min-width: 44px; align-items: center; }
     div[data-testid="stSelectbox"] [data-baseweb="select"] > div { min-height: 44px; }
 
+    /* odnośniki przy nagłówkach czytnik ogłasza po angielsku („Link to heading”) */
+    [data-testid="stMain"] [data-testid="stHeadingWithActionElements"] a { display: none; }
+
     /* widoczny fokus przy obsłudze klawiaturą */
     div.stButton > button:focus-visible { outline: 3px solid #0F172A; outline-offset: 2px; }
 
@@ -893,7 +896,14 @@ with tab2:
             "aby zobaczyć jak backlog usterek zmienia się w czasie."
         )
 
+def spaced(value):
+    """Liczba całkowita po polsku: 1 318 000 (przecinek czytnik ekranu bierze za ułamek)."""
+    return f"{value:,.0f}".replace(",", " ")
+
+
 with tab3:
+    # Streamlit zawsze ustawia lang="en", przez co czytnik czyta polski tekst angielskim głosem
+    st.html("<script>document.documentElement.lang = 'pl';</script>", unsafe_allow_javascript=True)
     st.subheader("🎓 Mentor – ucz się na własnej symulacji")
     if st.session_state.sim_data is None:
         st.info("Najpierw uruchom „Start symulacji”. Mentor wyjaśni jej wynik i pozwoli sprawdzić, co by się zmieniło przy innych ustawieniach. Zadania i quiz niżej działają od razu.")
@@ -965,12 +975,15 @@ with tab3:
             c1, c2, c3 = st.columns(3)
             d_cost, d_mwh = a["cost"] - b["cost"], a["lost_mwh"] - b["lost_mwh"]
             c1.metric("Zaplanowane naprawy", a["planned"], delta or None)
-            c2.metric("Koszt [PLN]", f"{a['cost']:,.0f}", f"{d_cost:,.0f}" if round(d_cost) else None, delta_color="inverse")
-            c3.metric("Utracona energia [MWh]", f"{a['lost_mwh']:,.0f}", f"{d_mwh:,.0f}" if round(d_mwh) else None, delta_color="inverse")
+            c2.metric("Koszt [PLN]", spaced(a["cost"]), spaced(d_cost) if round(d_cost) else None, delta_color="inverse")
+            c3.metric("Utracona energia [MWh]", spaced(a["lost_mwh"]), spaced(d_mwh) if round(d_mwh) else None, delta_color="inverse")
             d_pln = d_mwh * energy_price  # bieżąca cena z suwaka
+            def signed(value):
+                return ("+" if value >= 0 else "") + spaced(value)
+
             st.write(
-                f"Koszt serwisu {d_cost:+,.0f} PLN, wartość utraconej energii {d_pln:+,.0f} PLN, "
-                f"razem **{d_cost + d_pln:+,.0f} PLN** (minus oznacza zysk)."
+                f"Koszt serwisu {signed(d_cost)} PLN, wartość utraconej energii {signed(d_pln)} PLN, "
+                f"razem **{signed(d_cost + d_pln)} PLN** (minus oznacza zysk)."
             )
             if r_key == "extra_vessel":
                 st.caption("Dodatkowy statek zwiększa koszt dzienny floty, ale skraca przestoje turbin. Porównaj, czy zysk z energii pokrywa wydatek.")
@@ -1035,11 +1048,11 @@ with tab3:
         else:
             st.warning(f"Jeszcze nie. Podpowiedź: {task.hint}")
         for text, ok in result["goals"]:
-            st.write(f"{'✅' if ok else '❌'} {text}")
+            st.write(f"{'✅ Spełnione' if ok else '❌ Niespełnione'}: {text}")
         r1, r2, r3 = st.columns(3)
         r1.metric("Zaplanowane naprawy", f"{result['planned']} z {TASK_FAULTS}")
-        r2.metric("Koszt statków [PLN]", f"{result['rent']:,.0f}")
-        r3.metric("Koszt + strata [PLN]", f"{result['total']:,.0f}")
+        r2.metric("Koszt statków [PLN]", spaced(result["rent"]))
+        r3.metric("Koszt + strata [PLN]", spaced(result["total"]))
 
     st.markdown("### 5. Quiz: heurystyka i solver")
     answers = [
@@ -1053,11 +1066,11 @@ with tab3:
         for i, (q, answer) in enumerate(zip(QUIZ, answers)):
             if answer == q.options[q.correct]:
                 score += 1
-                st.success(f"{i + 1}. Dobrze. {q.explanation}")
+                st.success(f"Pytanie {i + 1}: dobrze. {q.explanation}")
             elif answer is None:
-                st.info(f"{i + 1}. Brak odpowiedzi.")
+                st.info(f"Pytanie {i + 1}: brak odpowiedzi.")
             else:
-                st.warning(f"{i + 1}. Nie tym razem. {q.explanation}")
+                st.warning(f"Pytanie {i + 1}: nie tym razem. {q.explanation}")
         st.markdown(f"**Wynik quizu: {score} z {len(QUIZ)}.**")
 
     with st.expander("📖 Słowniczek"):

@@ -187,7 +187,7 @@ TASKS: Tuple[Task, ...] = (
         "lipiec", "2. Lipiec: dobra pogoda, mało rąk do pracy",
         "Lipiec 2024, morze spokojne. Napraw wszystko, nie przepłacając.",
         "Lipiec 2024", 40, 1_600_000,
-        "Przy dobrej pogodzie ogranicza czas pracy załóg. Statek z dwoma zespołami pracuje dwa razy więcej.",
+        "Przy dobrej pogodzie ograniczeniem jest czas pracy załóg. Statek z dwoma zespołami pracuje dwa razy więcej.",
     ),
     Task(
         "styczen", "3. Styczeń: sztormy i mało okien",
@@ -263,7 +263,7 @@ QUIZ: Tuple[Question, ...] = (
             "Bo heurystyka źle liczy odległości",
         ),
         1,
-        "Oba korzystają z tych samych danych. Heurystyka przydziela usterkę i już do niej nie wraca, "
+        "Obie metody korzystają z tych samych danych. Heurystyka przydziela usterkę i już do niej nie wraca, "
         "a solver porównuje wiele kombinacji.",
     ),
     Question(

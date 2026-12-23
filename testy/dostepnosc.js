@@ -54,6 +54,10 @@ async function idle(page, extra = 1500) {
     console.log('  axe:', violations.length ? violations : 'ok');
     console.log('  przewijanie w poziomie:', layout.overflow > 0 ? layout.overflow : 'brak');
     console.log('  cele < 44px:', layout.small.length ? layout.small : 'brak');
+    const lang = await page.evaluate(() => document.documentElement.lang);
+    const links = await page.getByRole('tabpanel').getByRole('link', { name: 'Link to heading' }).count();
+    console.log('  język strony:', lang, '| angielskie odnośniki przy nagłówkach:', links);
+    failed += (lang !== 'pl') + links;
     console.log('  błędy JS:', errors.length ? errors : 'brak');
     failed += violations.length + (layout.overflow > 0) + layout.small.length + errors.length;
     if (SHOTS) {

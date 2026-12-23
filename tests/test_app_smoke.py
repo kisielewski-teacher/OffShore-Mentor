@@ -200,3 +200,16 @@ def test_mentor_fleet_task_and_quiz_work_without_a_simulation():
     at.button(key="quiz_check").click().run(timeout=60)
     assert not at.exception
     assert any("Wynik quizu" in m.value for m in at.markdown)
+
+
+def test_mentor_texts_are_readable_without_seeing_icons_or_layout():
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    at.button(key="task_check").click().run()
+    at.button(key="quiz_check").click().run()
+    assert not at.exception
+    texts = [m.value for m in at.markdown]
+    assert any(t.startswith("❌ Niespełnione:") for t in texts)
+    assert any(t.startswith("✅ Spełnione:") for t in texts)
+    assert "Pytanie 2: brak odpowiedzi." in [i.value for i in at.info]
+    rent = next(m for m in at.metric if m.label == "Koszt statków [PLN]")
+    assert rent.value == "1 318 000"
