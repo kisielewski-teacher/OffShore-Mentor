@@ -21,6 +21,7 @@ danych osobowych.
 """
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -81,6 +82,10 @@ REASON_LABELS = {
 }
 
 
+class _ModelText(str):
+    """Tekst od modelu (w odróżnieniu od komunikatów aplikacji)."""
+
+
 @dataclass
 class SimulationSummary:
     """Zwięzłe, nieosobowe podsumowanie symulacji przekazywane modelowi."""
@@ -97,6 +102,12 @@ class SimulationSummary:
     reasons: Dict[str, int]
     lost_pln: Optional[float] = None
 
+    def _lost_value_text(self) -> str:
+        if self.lost_pln is None:
+            return ""
+        price = f" (po {pl_number(self.lost_pln / self.lost_mwh)} PLN za MWh)" if self.lost_mwh else ""
+        return f"Wartość tej energii: {pl_number(self.lost_pln)} PLN{price}. "
+
     def to_text(self) -> str:
         reasons = ", ".join(
             f"{REASON_LABELS.get(k, k)}: {v}" for k, v in sorted(self.reasons.items())
@@ -106,12 +117,58 @@ class SimulationSummary:
             f"Flota: {self.n_vessels} statków. Zgłoszono {self.n_faults} usterek. "
             f"Naprawę zaplanowano dla {self.planned} z nich, a dla pozostałych {self.unplanned} "
             f"nie udało się jej zaplanować (to dwie osobne grupy, razem {self.n_faults}). "
-            f"Koszt: {pl_number(self.cost_pln)} PLN. "
-            f"Utracona energia: {pl_number(self.lost_mwh)} MWh. "
-            + (f"Wartość utraconej energii: {pl_number(self.lost_pln)} PLN. " if self.lost_pln is not None else "")
+            f"Koszt wynajęcia statków: {pl_number(self.cost_pln)} PLN. "
+            f"Utracona energia: {pl_number(self.lost_mwh)} MWh. To strata od postojów wszystkich "
+            f"{self.n_faults} usterek razem w ciągu 14 dni, także tych z zaplanowaną naprawą (turbina "
+            "stoi od zgłoszenia do końca naprawy), a nie tylko niezaplanowanych. "
+            + self._lost_value_text()
             +
             f"Przyczyny, dla których {self.unplanned} usterek nie zaplanowano: {reasons}."
         )
+
+
+_NUMBER = re.compile(
+    r"(?<![\w.,])(\d{1,3}(?:[ \u00a0]\d{3})+|\d+)([.,]\d+)?"
+    r"(?:[ \u00a0]*(mln|milion\w*|tys\b\.?|tysi\w*))?"
+)
+# numery części i punktów listy to nie są dane
+_LABELS = re.compile(r"(?im)\bczęść\s*[12]\b|^\s*(?:\*\*)?\d{1,2}[.)]\s")
+
+
+def _numbers(text: str):
+    """(zapis, wartość, czy skrócony „mln”/„tys.”) dla każdej liczby w tekście."""
+    for m in _NUMBER.finditer(_LABELS.sub(" ", text)):
+        value = float(re.sub(r"\s", "", m[1]) + (m[2] or "").replace(",", "."))
+        unit = (m[3] or "").lower()
+        scale = 1e6 if unit.startswith("mi") or unit == "mln" else 1e3 if unit else 1
+        yield m[0].strip(), value * scale, bool(unit)
+
+
+def unsupported_numbers(answer: str, *sources: str) -> List[str]:
+    """Liczby z odpowiedzi, których nie ma w źródłach (podsumowanie, pytanie ucznia).
+
+    Skróty „mln”/„tys.” mogą być zaokrąglone o 5%, pozostałe liczby muszą się zgadzać.
+    Liczba użyta w złym znaczeniu (np. naprawy nazwane statkami) przechodzi.
+    """
+    known = [v for src in sources for _, v, _ in _numbers(src)]
+    return [
+        shown for shown, value, rounded in _numbers(answer)
+        if not any(abs(value - k) <= (0.05 * k if rounded else 1e-9) for k in known)
+    ]
+
+
+def model_credit(
+    env: Optional[Mapping[str, str]] = None,
+    ollama_models: Optional[List[Dict[str, Any]]] = None,
+) -> Optional[str]:
+    """Podpis autorów modelu, gdy odpowiada lokalny Bielik."""
+    env = os.environ if env is None else env
+    models = _ollama_models(env) if ollama_models is None else ollama_models
+    if available_provider(env, models) != "ollama":
+        return None
+    if "bielik" not in (pick_ollama_model(models, env) or "").lower():
+        return None
+    return "Model językowy Bielik: SpeakLeash i ACK Cyfronet AGH, licencja Apache-2.0."
 
 
 def _hf_token(env: Mapping[str, str]) -> str:
@@ -247,7 +304,7 @@ def _ask_openai_compatible(
         return "Mentor AI nie zwrócił odpowiedzi. Spróbuj ponownie."
     if choice.get("finish_reason") == "length":
         text += " …"
-    return text
+    return _ModelText(text)
 
 
 def _ask_huggingface(summary, question, token, http_post=None) -> str:
@@ -268,18 +325,13 @@ def _ask_ollama(summary, question, http_post=None, env: Optional[Mapping[str, st
     )
 
 
-def ask_ai_mentor(
+def _answer(
     summary: SimulationSummary,
     question: str,
     client: Any = None,
     provider: Optional[str] = None,
     http_post: Optional[Callable[[str, Dict[str, str], Dict[str, Any]], Dict[str, Any]]] = None,
 ) -> str:
-    """Zwraca odpowiedź mentora AI albo komunikat o problemie (nigdy nie rzuca).
-
-    Dostawca wybierany jest automatycznie (`available_provider`). `client`
-    (atrapa klienta Anthropic) i `http_post` (atrapa HTTP) służą testom.
-    """
     question = (question or "").strip()
     if not question:
         return "Wpisz pytanie do mentora."
@@ -330,6 +382,32 @@ def ask_ai_mentor(
         return "Mentor AI nie zwrócił odpowiedzi. Spróbuj ponownie."
     if getattr(response, "stop_reason", None) == "max_tokens":
         text += " …"
+    return _ModelText(text)
+
+
+def ask_ai_mentor(
+    summary: SimulationSummary,
+    question: str,
+    client: Any = None,
+    provider: Optional[str] = None,
+    http_post: Optional[Callable[[str, Dict[str, str], Dict[str, Any]], Dict[str, Any]]] = None,
+) -> str:
+    """Zwraca odpowiedź mentora AI albo komunikat o problemie (nigdy nie rzuca).
+
+    Dostawca wybierany jest automatycznie (`available_provider`). `client`
+    (atrapa klienta Anthropic) i `http_post` (atrapa HTTP) służą testom.
+    Gdy model poda liczbę spoza symulacji i pytania, dopisuje ostrzeżenie.
+    """
+    text = _answer(summary, question, client, provider, http_post)
+    if not isinstance(text, _ModelText):  # komunikat o błędzie, np. z numerem HTTP
+        return text
+    text = str(text)
+    wrong = unsupported_numbers(text, summary.to_text(), question)
+    if wrong:
+        text += (
+            f"\n\n⚠️ Sprawdź liczby: w wynikach symulacji nie ma wartości {'; '.join(dict.fromkeys(wrong))}. "
+            "Porównaj odpowiedź ze wskaźnikami na górze strony."
+        )
     return text
 
 

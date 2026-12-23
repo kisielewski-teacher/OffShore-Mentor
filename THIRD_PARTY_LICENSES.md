@@ -35,6 +35,11 @@ Claude. Instalowany tylko na życzenie; aplikacja działa bez niego. Zależnośc
 tranzytywne nie były osobno audytowane — przed dystrybucją z wbudowanym SDK
 sprawdzić ich licencje (`pip-licenses`).
 
+Lokalny mentor AI: modele Bielik 11B i 4.5B v3.0 Instruct (SpeakLeash i ACK
+Cyfronet AGH), Apache-2.0 według kart modeli na Hugging Face (sprawdzone
+2026-12-23). Nie są dołączone do aplikacji; `przygotuj_ai.ps1` pobiera je przez
+Ollamę. Modele zastępcze (np. `llama3.2:3b`) mają własne licencje.
+
 ## Dane pogodowe
 
 Pliki `data/pogoda_baltyk_*.csv` zawierają godzinowe dane Hs i wiatru (10 m i 100 m) dla

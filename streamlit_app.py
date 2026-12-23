@@ -9,7 +9,7 @@ import os
 from logging.handlers import RotatingFileHandler
 
 from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, synthetic_wind, total_lost_energy_mwh, DEFAULT_ENERGY_PRICE_PLN_MWH
-from planner.ai_mentor import SimulationSummary, ai_available, ask_ai_mentor
+from planner.ai_mentor import SimulationSummary, ai_available, ask_ai_mentor, model_credit
 from planner.mentor import (
     EXPERIMENTS, FLEET_MAX_PER_TYPE, QUIZ, TASK_DAYS, TASK_FAULTS, TASK_HS_M, TASK_WIND_MS, TASKS,
     diagnose_unplanned, evaluate_task, run_experiment, summarize_reasons,
@@ -1027,6 +1027,9 @@ with tab3:
             st.caption("Mentor AI jest wyłączony. Najprościej i za darmo: zainstaluj Ollama (ollama.com) i pobierz model, np. `ollama pull llama3.2:3b` (po polsku lepszy jest Bielik). Alternatywa: zmienna `HF_TOKEN` z Hugging Face (wymaga konta z kartą). Reszta aplikacji działa bez niego.")
         else:
             st.caption("Po kliknięciu do wybranego modelu (lokalna Ollama nie wysyła nic poza komputer; Hugging Face i Anthropic to zewnętrzne API) trafiają tylko liczby z tej symulacji i Twoje pytanie. Nie wpisuj w pytaniu danych osobowych. Mentor odpowiada pytaniem naprowadzającym, nie gotowym rozwiązaniem.")
+            credit = model_credit()
+            if credit:
+                st.caption(credit)
             ai_question = st.text_input("Twoje pytanie", max_chars=500, key="ai_question",
                                         placeholder="np. Dlaczego tyle napraw się nie udało?")
             if st.button("Zapytaj mentora AI", key="ai_ask"):

@@ -74,7 +74,8 @@ def test_app_shows_no_english_number_format():
     texts += [s.label for s in at.radio]
     # liczą się tylko treści widoczne: bez arkusza stylów i atrybutów znaczników
     visible = [re.sub(r"(?s)<(style|script)>.*?</\1>|<[^>]+>", "", t) for t in texts]
-    bad = [t for t in visible if ENGLISH.search(t)]
+    # „Apache-2.0” to nazwa licencji (podpis modelu Bielik), nie liczba
+    bad = [t for t in visible if ENGLISH.search(t.replace("Apache-2.0", ""))]
     assert not bad
 
 

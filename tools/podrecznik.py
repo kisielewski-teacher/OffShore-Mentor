@@ -567,7 +567,9 @@ def story_part3():
     s += section("14.3 Zapytaj mentora AI")
     s.append(P("Jeśli mentor AI jest zainstalowany, możesz zadać pytanie o swoją symulację. Odpowiada krótkim "
                "wyjaśnieniem i pytaniem naprowadzającym. Lokalny model może odpowiadać 1–2 minuty i może się mylić — "
-               "sprawdzaj liczby z ekranem."))
+               "sprawdzaj liczby z ekranem. Gdy w odpowiedzi jest liczba, której nie ma w Twojej symulacji, "
+               "program dopisuje ostrzeżenie; nie wyłapie jednak liczby użytej w złym znaczeniu. Lokalny model "
+               "Bielik stworzyli SpeakLeash i ACK Cyfronet AGH (licencja Apache-2.0)."))
     s += box("Lokalna Ollama nie wysyła nic poza komputer. Jeśli ktoś skonfigurował usługę zewnętrzną (Hugging Face "
              "lub Claude), Twoje pytanie i liczby z symulacji trafiają do niej. Nie wpisuj imion, nazwisk ani innych "
              "danych osobowych.", title="Prywatność", color=AMBER, fill="#FFF7E6")

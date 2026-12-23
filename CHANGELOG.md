@@ -18,6 +18,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Mentor AI: odpowiedź z liczbą spoza symulacji dostaje ostrzeżenie; model dostaje dokładniejszy opis
+  kosztu i utraconej energii; przy Bieliku widać autorów i licencję. Nowy skrypt
+  `tools/porownaj_modele.py` mierzy czas i błędne liczby.
 - Wykres „Pogoda i okna pogodowe” z progami Hs i wiatru oraz źródłem danych.
 - Pogoda rzeczywista z lat 2023–2025; do produkcji energii służy wiatr na 100 m, do progów bezpieczeństwa nadal 10 m.
 

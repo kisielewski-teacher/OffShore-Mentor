@@ -372,3 +372,64 @@ def test_ollama_timeout_message(monkeypatch):
 
 def test_summary_includes_lost_money_when_given():
     assert "6\u00a0464\u00a0000 PLN" in _summary(lost_pln=6_464_000.0).to_text()
+
+
+# ------------------------------
+#   Kontrola liczb w odpowiedzi modelu
+# ------------------------------
+
+
+@pytest.mark.parametrize("answer", [
+    "Zaplanowano 19 napraw, a 11 nie. Koszt to 1\u00a0922\u00a0000 PLN.",
+    "Koszt to 1 922 000 zł, czyli około 1,9 mln. Straciliście prawie 13 tys. MWh.",
+    "Część 1: fala do 1.5 m i wiatr do 15 m/s.\n1. Flota ma 3 statki.\n2) Co z resztą?",
+    "Bez żadnych liczb.",
+])
+def test_numbers_from_the_simulation_are_accepted(answer):
+    assert ai_mentor.unsupported_numbers(answer, _summary().to_text()) == []
+
+
+@pytest.mark.parametrize("answer,wrong", [
+    ("17 statków było zajętych.", ["17"]),
+    ("Koszt to 2,5 mln PLN.", ["2,5 mln"]),
+    ("To 37% usterek, czyli 12 000 PLN.", ["37", "12 000"]),
+])
+def test_invented_numbers_are_reported(answer, wrong):
+    assert ai_mentor.unsupported_numbers(answer, _summary().to_text()) == wrong
+
+
+def test_answer_with_invented_number_gets_a_warning():
+    out = ask_ai_mentor(_summary(), "Dlaczego?", client=FakeClient(_resp("17 statków było zajętych.")))
+    assert "Sprawdź liczby" in out and "17" in out.split("Sprawdź liczby")[1]
+
+
+def test_numbers_quoted_from_the_question_are_accepted():
+    c = FakeClient(_resp("Pytasz o 5 statków."))
+    assert "Sprawdź liczby" not in ask_ai_mentor(_summary(), "A gdyby było 5 statków?", client=c)
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q4_K_M", True),
+    ("llama3.2:3b", False),
+])
+def test_bielik_authors_are_credited(name, expected):
+    credit = ai_mentor.model_credit({}, ollama_models=[{"name": name, "size": 1}])
+    assert bool(credit and "SpeakLeash" in credit and "Cyfronet" in credit) is expected
+
+
+def test_summary_says_what_each_total_covers():
+    """Regresja: model przypisywał całą utraconą energię tylko niezaplanowanym naprawom."""
+    t = _summary(n_faults=30, planned=19, unplanned=11, lost_pln=6_464_000.0).to_text()
+    assert "Koszt wynajęcia statków" in t
+    assert "wszystkich 30 usterek razem" in t
+    assert "nie tylko niezaplanowanych" in t
+    assert "14 dni" in t
+
+
+def test_summary_gives_the_energy_price_so_it_is_not_reported_as_invented():
+    t = _summary(lost_mwh=12_928.0, lost_pln=6_464_000.0).to_text()
+    assert ai_mentor.unsupported_numbers("12 928 MWh razy 500 PLN.", t) == []
+
+
+def test_summary_without_lost_energy_does_not_divide_by_zero():
+    assert "MWh" in _summary(lost_mwh=0.0, lost_pln=0.0).to_text()
