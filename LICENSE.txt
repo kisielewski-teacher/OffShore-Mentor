@@ -10,6 +10,10 @@ stanowią własność intelektualną autora/autorów i są chronione prawem auto
    z warunkami określonymi w umowie/potwierdzeniu zakupu (np. liczba stanowisk,
    okres licencji, zakres wsparcia).
 
+   Niezależnie od powyższego organizator i jury konkursu Hack Heroes mogą
+   bezpłatnie uruchamiać i oceniać Oprogramowanie oraz przeglądać jego kod
+   źródłowy na potrzeby konkursu.
+
 2. OGRANICZENIA
    Bez pisemnej zgody właściciela praw Licencjobiorca nie może:
    a) kopiować, rozpowszechniać ani udostępniać Oprogramowania osobom trzecim,
