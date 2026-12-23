@@ -10,7 +10,10 @@ from logging.handlers import RotatingFileHandler
 
 from planner.plan import plan_repairs, haversine, transit_time_km, gen_faults, gen_windows, gen_vessels, synthetic_wind, total_lost_energy_mwh, DEFAULT_ENERGY_PRICE_PLN_MWH
 from planner.ai_mentor import SimulationSummary, ai_available, ask_ai_mentor
-from planner.mentor import EXPERIMENTS, diagnose_unplanned, run_experiment, summarize_reasons
+from planner.mentor import (
+    EXPERIMENTS, FLEET_MAX_PER_TYPE, QUIZ, TASK_DAYS, TASK_FAULTS, TASK_HS_M, TASK_WIND_MS, TASKS,
+    diagnose_unplanned, evaluate_task, run_experiment, summarize_reasons,
+)
 from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
@@ -193,8 +196,10 @@ st.markdown(
     [data-baseweb="tab-panel"] { animation: omFadeInUp 0.35s ease-out; }
 
     div.stButton > button {
-        background: linear-gradient(135deg, #14B8A6 0%, #0D9488 100%);
+        /* oba kolory dają z białym napisem kontrast co najmniej 4,5 : 1 (WCAG AA) */
+        background: linear-gradient(135deg, #0F766E 0%, #115E59 100%);
         color: #FFFFFF;
+        min-height: 44px;
         font-weight: 700;
         border: none;
         border-radius: 999px;
@@ -207,6 +212,13 @@ st.markdown(
         filter: brightness(1.06);
         box-shadow: 0 6px 18px rgba(13, 148, 136, 0.35);
     }
+    /* cele dotykowe co najmniej 44 px: odpowiedzi i listy wyboru */
+    div[data-testid="stRadio"] label[data-baseweb="radio"] { min-height: 44px; min-width: 44px; align-items: center; }
+    div[data-testid="stSelectbox"] [data-baseweb="select"] > div { min-height: 44px; }
+
+    /* widoczny fokus przy obsłudze klawiaturą */
+    div.stButton > button:focus-visible { outline: 3px solid #0F172A; outline-offset: 2px; }
+
     div.stButton > button:disabled {
         background: #E2E8F0;
         color: #94A3B8;
@@ -884,13 +896,13 @@ with tab2:
 with tab3:
     st.subheader("🎓 Mentor – ucz się na własnej symulacji")
     if st.session_state.sim_data is None:
-        st.info("Najpierw uruchom „Start symulacji”. Mentor wyjaśni jej wynik i pozwoli sprawdzić, co by się zmieniło przy innych ustawieniach.")
+        st.info("Najpierw uruchom „Start symulacji”. Mentor wyjaśni jej wynik i pozwoli sprawdzić, co by się zmieniło przy innych ustawieniach. Zadania i quiz niżej działają od razu.")
     else:
         m_faults, m_windows, m_vessels, m_df, m_cost = st.session_state.sim_data
         p = st.session_state.sim_params
         st.caption(
             f"Analiza dotyczy ostatniej symulacji: Hs ≤ {p['hs_thr']:g} m, wiatr ≤ {p['wind_thr']:g} m/s, "
-            f"pogoda: {p['weather']}, flota: {len(m_vessels)} statków."
+            f"pogoda: {p['weather']}, liczba statków: {len(m_vessels)}."
         )
 
         st.markdown("### 1. Dlaczego niektóre naprawy się nie udały?")
@@ -992,14 +1004,70 @@ with tab3:
             if st.session_state.get("ai_answer"):
                 st.info(st.session_state.ai_answer)
 
-        with st.expander("📖 Słowniczek"):
-            st.markdown(
-                "- **Hs** – znacząca wysokość fali; powyżej progu statek nie może bezpiecznie przekazać załogi na turbinę.\n"
-                "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
-                "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
-                "- **Zespół** – ekipa techników; jeden pracuje najwyżej 12 h na dobę i ma 11 h nieprzerwanego odpoczynku, w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; dwa mogą się zmieniać całą dobę (razem do 96 h w tygodniu).\n"
-                "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
-                "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc turbiny × krzywa mocy przy danym wietrze, godzina po godzinie).\n"
-                "- **Krzywa mocy** – turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza.\n"
-                "- **Heurystyka zachłanna** – plan budowany krok po kroku (najpierw ważne usterki), bez gwarancji optimum; solver MIP pokazuje, ile traci."
+    st.markdown("### 4. Zadania z celem: wybierz flotę")
+    st.caption(
+        f"Stały scenariusz: {TASK_FAULTS} usterek, {TASK_DAYS} dni, Hs ≤ {TASK_HS_M:g} m, wiatr ≤ {TASK_WIND_MS:g} m/s, "
+        "plan układa heurystyka. Suwaki z góry strony nie mają tu znaczenia."
+    )
+    task = st.selectbox("Zadanie", TASKS, format_func=lambda t: t.title, key="task_pick")
+    st.write(task.story)
+    st.write(
+        f"**Cel:** co najmniej {task.min_planned} napraw i koszt statków najwyżej "
+        f"{task.max_rent_pln:,} PLN.".replace(",", " ")
+    )
+    fleet_cols = st.columns(3)
+    counts = []
+    for i, (col, v) in enumerate(zip(fleet_cols, gen_vessels())):
+        counts.append(
+            col.radio(
+                f"{v.name}: {v.teams} zesp., {v.speed_kn:g} węzłów, {v.day_cost_pln / 1000:g} tys. PLN/dzień",
+                range(FLEET_MAX_PER_TYPE + 1), index=1, horizontal=True, key=f"task_fleet_{i}",
             )
+        )
+    if st.button("Sprawdź flotę", key="task_check"):
+        st.session_state.task_result = (task.key, tuple(counts), evaluate_task(task, counts))
+    shown = st.session_state.get("task_result")
+    # wynik znika po zmianie zadania lub floty, żeby nie opisywał czegoś innego
+    if shown is not None and shown[:2] == (task.key, tuple(counts)):
+        result = shown[2]
+        if result["passed"]:
+            st.success("Zadanie zaliczone. Poszukaj, czy inna flota też spełnia cel, i porównaj „Koszt + strata”.")
+        else:
+            st.warning(f"Jeszcze nie. Podpowiedź: {task.hint}")
+        for text, ok in result["goals"]:
+            st.write(f"{'✅' if ok else '❌'} {text}")
+        r1, r2, r3 = st.columns(3)
+        r1.metric("Zaplanowane naprawy", f"{result['planned']} z {TASK_FAULTS}")
+        r2.metric("Koszt statków [PLN]", f"{result['rent']:,.0f}")
+        r3.metric("Koszt + strata [PLN]", f"{result['total']:,.0f}")
+
+    st.markdown("### 5. Quiz: heurystyka i solver")
+    answers = [
+        st.radio(f"Pytanie {i + 1}: {q.text}", q.options, index=None, key=f"quiz_{i}")
+        for i, q in enumerate(QUIZ)
+    ]
+    if st.button("Sprawdź quiz", key="quiz_check"):
+        st.session_state.quiz_checked = True
+    if st.session_state.get("quiz_checked"):
+        score = 0
+        for i, (q, answer) in enumerate(zip(QUIZ, answers)):
+            if answer == q.options[q.correct]:
+                score += 1
+                st.success(f"{i + 1}. Dobrze. {q.explanation}")
+            elif answer is None:
+                st.info(f"{i + 1}. Brak odpowiedzi.")
+            else:
+                st.warning(f"{i + 1}. Nie tym razem. {q.explanation}")
+        st.markdown(f"**Wynik quizu: {score} z {len(QUIZ)}.**")
+
+    with st.expander("📖 Słowniczek"):
+        st.markdown(
+            "- **Hs** – znacząca wysokość fali; powyżej progu statek nie może bezpiecznie przekazać załogi na turbinę.\n"
+            "- **Okno pogodowe** – ciągły okres, w którym Hs i wiatr mieszczą się pod progami.\n"
+            "- **CTV** – statek serwisowy do przewozu techników do turbin.\n"
+            "- **Zespół** – ekipa techników; jeden pracuje najwyżej 12 h na dobę i ma 11 h nieprzerwanego odpoczynku, w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; dwa mogą się zmieniać całą dobę (razem do 96 h w tygodniu).\n"
+            "- **Backlog** – usterki zgłoszone, ale jeszcze nienaprawione.\n"
+            "- **MWh utracone** – energia, której turbina nie wyprodukowała w czasie przestoju (moc turbiny × krzywa mocy przy danym wietrze, godzina po godzinie).\n"
+            "- **Krzywa mocy** – turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza.\n"
+            "- **Heurystyka zachłanna** – plan budowany krok po kroku (najpierw ważne usterki), bez gwarancji optimum; solver MIP pokazuje, ile traci."
+        )

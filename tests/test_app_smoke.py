@@ -186,3 +186,17 @@ def test_comparison_shows_no_arrow_when_nothing_changes():
     deltas = {m.label: m.delta for m in at.metric if "optymalny" in m.label}
     assert deltas
     assert not [d for d in deltas.values() if d.split()[:1] in (["0"], ["-0"])], deltas
+
+
+def test_mentor_fleet_task_and_quiz_work_without_a_simulation():
+    at = AppTest.from_file(APP_PATH)
+    at.run(timeout=30)
+    at.radio(key="task_fleet_0").set_value(2)
+    at.radio(key="task_fleet_1").set_value(2)
+    at.radio(key="task_fleet_2").set_value(0)
+    at.button(key="task_check").click().run(timeout=60)
+    assert any("Zadanie zaliczone" in s.value for s in at.success)
+    at.radio(key="quiz_0").set_value(at.radio(key="quiz_0").options[0])
+    at.button(key="quiz_check").click().run(timeout=60)
+    assert not at.exception
+    assert any("Wynik quizu" in m.value for m in at.markdown)

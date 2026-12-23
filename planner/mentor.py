@@ -5,6 +5,8 @@ interfejsem. Wyjaśnienia powstają z tych samych reguł co plan (`planner.plan`
 a eksperymenty naprawdę przeliczają plan, więc odpowiedzi nie są zgadywane.
 """
 import math
+from dataclasses import dataclass
+from functools import lru_cache
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from planner.plan import (
@@ -14,12 +16,16 @@ from planner.plan import (
     Window,
     daily_hour_limit,
     feasible,
+    gen_faults,
     gen_vessels,
+    gen_windows,
     haversine,
     plan_repairs,
+    synthetic_wind,
     total_lost_energy_mwh,
     transit_time_km,
 )
+from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 
 PORT_LAT = 54.580
 PORT_LON = 16.860
@@ -144,3 +150,163 @@ def run_experiment(
     before = _run(faults, windows_for(hs_thr, wind_thr), vessels, hs_thr, wind_thr, horizon_h, wind, energy_price)
     after = _run(faults, windows_for(hs2, wind2), vessels2, hs2, wind2, horizon_h, wind, energy_price)
     return {"label": label, "before": before, "after": after}
+
+
+# ------------------------------
+#   Zadania z celem: wybór floty
+# ------------------------------
+
+# Każde zadanie ma stały scenariusz (40 usterek, 14 dni, progi i cena jak niżej),
+# żeby wynik zależał tylko od wybranej floty, a nie od suwaków.
+TASK_FAULTS = 40
+TASK_DAYS = 14
+TASK_HS_M = 1.5
+TASK_WIND_MS = 15.0
+FLEET_MAX_PER_TYPE = 2
+
+
+@dataclass(frozen=True)
+class Task:
+    key: str
+    title: str
+    story: str
+    weather: Optional[str]  # None = pogoda losowa, inaczej miesiąc z danych
+    min_planned: int
+    max_rent_pln: int
+    hint: str
+
+
+TASKS: Tuple[Task, ...] = (
+    Task(
+        "start", "1. Rozruch: oszczędny armator",
+        "Pogoda losowa. Zarząd chce więcej napraw niż dziś, ale pilnuje wydatków na statki.",
+        None, 30, 1_450_000,
+        "Porównaj stawki dobowe: dwa tańsze statki mogą zrobić więcej niż jeden szybki i drogi.",
+    ),
+    Task(
+        "lipiec", "2. Lipiec: dobra pogoda, mało rąk do pracy",
+        "Lipiec 2024, morze spokojne. Napraw wszystko, nie przepłacając.",
+        "Lipiec 2024", 40, 1_600_000,
+        "Przy dobrej pogodzie ogranicza czas pracy załóg. Statek z dwoma zespołami pracuje dwa razy więcej.",
+    ),
+    Task(
+        "styczen", "3. Styczeń: sztormy i mało okien",
+        "Styczeń 2024. Okien pogodowych jest mało, więc trzeba je dobrze wykorzystać.",
+        "Styczeń 2024", 38, 1_850_000,
+        "Gdy okien jest mało, liczy się liczba statków, które mogą pracować jednocześnie, ale za każdy się płaci.",
+    ),
+)
+
+
+@lru_cache(maxsize=None)
+def _task_weather(month: Optional[str]) -> Tuple[List[Window], List[float]]:
+    if month is None:
+        windows = gen_windows(horizon_days=TASK_DAYS)
+        return windows, synthetic_wind(windows, TASK_DAYS * 24)
+    data = load_weather()
+    start = available_scenarios(data)[month]
+    return (
+        windows_from_weather(data, start, TASK_DAYS, TASK_HS_M, TASK_WIND_MS),
+        wind_from_weather(data, start, TASK_DAYS),
+    )
+
+
+def task_fleet(counts: Sequence[int]) -> List[Vessel]:
+    """Flota z podanej liczby statków każdego typu (kolejność jak `gen_vessels()`)."""
+    types = len(gen_vessels())
+    if len(counts) != types or any(not 0 <= n <= FLEET_MAX_PER_TYPE for n in counts):
+        raise ValueError(f"Potrzebne {types} liczby od 0 do {FLEET_MAX_PER_TYPE}, jest {tuple(counts)}")
+    pool = gen_vessels(count=types * FLEET_MAX_PER_TYPE)
+    return [v for i, v in enumerate(pool) if i // types < counts[i % types]]
+
+
+def evaluate_task(task: Task, counts: Sequence[int]) -> Dict:
+    """Plan heurystyki dla wybranej floty i ocena celów zadania."""
+    windows, wind = _task_weather(task.weather)
+    faults = gen_faults(n=TASK_FAULTS)
+    result = _run(
+        faults, windows, task_fleet(counts), TASK_HS_M, TASK_WIND_MS,
+        TASK_DAYS * 24, wind, DEFAULT_ENERGY_PRICE_PLN_MWH,
+    )
+    goals = [
+        (f"co najmniej {task.min_planned} z {TASK_FAULTS} napraw", result["planned"] >= task.min_planned),
+        (f"statki za najwyżej {task.max_rent_pln:,} PLN".replace(",", " "), result["cost"] <= task.max_rent_pln),
+    ]
+    return {
+        "planned": result["planned"],
+        "rent": result["cost"],
+        "total": result["cost"] + result["lost_pln"],
+        "goals": goals,
+        "passed": all(ok for _, ok in goals),
+    }
+
+
+# ------------------------------
+#   Quiz: heurystyka i solver
+# ------------------------------
+
+
+@dataclass(frozen=True)
+class Question:
+    text: str
+    options: Tuple[str, ...]
+    correct: int
+    explanation: str
+
+
+QUIZ: Tuple[Question, ...] = (
+    Question(
+        "Dlaczego plan heurystyki zachłannej bywa gorszy od planu solvera?",
+        (
+            "Bo heurystyka nie zna prognozy pogody",
+            "Bo układa naprawy po kolei i nie cofa raz podjętej decyzji",
+            "Bo heurystyka źle liczy odległości",
+        ),
+        1,
+        "Oba korzystają z tych samych danych. Heurystyka przydziela usterkę i już do niej nie wraca, "
+        "a solver porównuje wiele kombinacji.",
+    ),
+    Question(
+        "Co solver (MIP) stara się osiągnąć w pierwszej kolejności?",
+        (
+            "Jak najwięcej napraw, ważonych pilnością",
+            "Jak najniższy koszt statków",
+            "Jak najkrótsze rejsy",
+        ),
+        0,
+        "Najpierw liczba pilnych napraw. Dopiero przy takim samym wyniku wybiera tańszy plan: "
+        "koszt statków plus wartość utraconej energii.",
+    ),
+    Question(
+        "Status „najlepsze znalezione (limit czasu)” oznacza, że:",
+        (
+            "solver się zepsuł",
+            "to na pewno najlepszy możliwy plan",
+            "solver ma dobry plan, ale nie udowodnił, że lepszego nie ma",
+        ),
+        2,
+        "Liczba możliwych planów jest ogromna. Po kilku sekundach solver oddaje najlepszy, jaki znalazł.",
+    ),
+    Question(
+        "Po co używać heurystyki, skoro solver potrafi znaleźć lepszy plan?",
+        (
+            "Bo daje wynik w ułamku sekundy, także dla setek usterek",
+            "Bo zawsze daje tańszy plan",
+            "Bo nie wymaga danych o pogodzie",
+        ),
+        0,
+        "Czas obliczeń solvera rośnie bardzo szybko z rozmiarem problemu. W symulacji wielodniowej "
+        "plan liczony jest codziennie, więc liczy się szybkość.",
+    ),
+    Question(
+        "Solver pokazuje „optimum dowiedzione”. Czy w prawdziwej farmie nie da się już lepiej?",
+        (
+            "Nie da się, to dowód matematyczny",
+            "Da się: dowód dotyczy tylko uproszczonego modelu",
+            "Da się zawsze, bo solver zgaduje",
+        ),
+        1,
+        "Model pomija m.in. nadgodziny, awarie statków i zmiany cen energii, a operacje zaczyna "
+        "tylko o wybranych godzinach.",
+    ),
+)

@@ -40,6 +40,7 @@ from reportlab.platypus import (  # noqa: E402
     TableStyle,
 )
 
+from planner.mentor import QUIZ, TASKS  # noqa: E402
 from planner.optimizer import (  # noqa: E402
     SOLVER_MAX_FAULTS,
     SOLVER_START_STEP_H,
@@ -548,7 +549,8 @@ def story_part3():
                "nowych i rozwiązanych usterek oraz kosztu skumulowanego, Gantt i dziennik dzień po dniu."))
 
     s += chapter("14. Zakładka „Mentor”")
-    s.append(P("Działa po kliknięciu „Start symulacji” i analizuje ostatni wynik."))
+    s.append(P("Części 14.1–14.3 działają po kliknięciu „Start symulacji” i analizują ostatni wynik. Zadania i quiz "
+               "działają od razu."))
     s += section("14.1 Dlaczego niektóre naprawy się nie udały?")
     s += table(["Przyczyna", "Co oznacza", "Co może pomóc"], [
         ["brak okna pogodowego", "żadne okno nie spełnia progów", "inny okres; progi tylko w granicach BHP"],
@@ -568,6 +570,16 @@ def story_part3():
     s += box("Lokalna Ollama nie wysyła nic poza komputer. Jeśli ktoś skonfigurował usługę zewnętrzną (Hugging Face "
              "lub Claude), Twoje pytanie i liczby z symulacji trafiają do niej. Nie wpisuj imion, nazwisk ani innych "
              "danych osobowych.", title="Prywatność", color=AMBER, fill="#FFF7E6")
+    s += section("14.4 Zadania z celem: wybierz flotę")
+    s.append(P("Trzy zadania w stałym scenariuszu (40 usterek, 14 dni): wybierasz, ile statków każdego typu "
+               "wynająć (0–2), a program sprawdza, czy spełniasz cel: dość napraw i nie za drogie statki."))
+    s += table(["Zadanie", "Pogoda", "Cel"], [
+        [t.title, t.weather or "losowa",
+         f"≥ {t.min_planned} napraw, statki ≤ " + f"{t.max_rent_pln:,} PLN".replace(",", " ")] for t in TASKS],
+        [0.42, 0.18, 0.4])
+    s += section("14.5 Quiz: heurystyka i solver")
+    s.append(P(f"{len(QUIZ)} pytań o to, czym różnią się obie metody planowania. Po sprawdzeniu program wyjaśnia "
+               "odpowiedzi."))
     s.append(P("Na dole zakładki jest <b>Słowniczek</b> z najważniejszymi pojęciami."))
 
     s += chapter("15. Rozwiązywanie problemów")

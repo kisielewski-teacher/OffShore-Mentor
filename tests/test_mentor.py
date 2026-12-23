@@ -1,4 +1,5 @@
 """Testy logiki trybu Mentor (diagnozy niezaplanowanych napraw i eksperymenty „co jeśli”)."""
+import itertools
 import math
 
 import pytest
@@ -6,6 +7,10 @@ from hypothesis import given, settings, strategies as st
 
 from planner.mentor import (
     EXPERIMENTS,
+    FLEET_MAX_PER_TYPE,
+    QUIZ,
+    TASKS,
+    evaluate_task,
     diagnose_unplanned,
     run_experiment,
     summarize_reasons,
@@ -139,3 +144,51 @@ def test_experiment_money_is_energy_times_price():
 def test_operation_too_long_for_every_crew_is_explained():
     code, text = _diag(_fault(repair_hours=16), [Window("W1", 0, 48, 0.5, 5.0)])
     assert code == "CREW_LIMIT" and "12" in text
+
+
+# ------------------------------
+#   Zadania z celem: wybór floty
+# ------------------------------
+
+ALL_FLEETS = list(itertools.product(range(FLEET_MAX_PER_TYPE + 1), repeat=3))
+
+
+def _solutions(task):
+    return [f for f in ALL_FLEETS if evaluate_task(task, f)["passed"]]
+
+
+@pytest.mark.parametrize("task", TASKS, ids=lambda t: t.key)
+def test_task_is_solvable_but_not_with_the_default_or_the_biggest_fleet(task):
+    solutions = _solutions(task)
+    assert 1 <= len(solutions) <= 6
+    assert (1, 1, 1) not in solutions
+    assert (FLEET_MAX_PER_TYPE,) * 3 not in solutions
+
+
+def test_task_result_reports_each_goal():
+    result = evaluate_task(TASKS[0], (1, 1, 1))
+    assert result["planned"] == 28
+    assert result["rent"] == 1_318_000
+    assert result["total"] > result["rent"]
+    assert [ok for _, ok in result["goals"]] == [False, True]
+    assert result["passed"] is False
+
+
+def test_task_with_empty_fleet_plans_nothing_and_fails():
+    result = evaluate_task(TASKS[0], (0, 0, 0))
+    assert (result["planned"], result["rent"], result["passed"]) == (0, 0, False)
+
+
+@pytest.mark.parametrize("counts", [(3, 0, 0), (-1, 1, 1), (1, 1)])
+def test_task_rejects_impossible_fleet(counts):
+    with pytest.raises(ValueError):
+        evaluate_task(TASKS[0], counts)
+
+
+def test_quiz_questions_are_well_formed():
+    assert len(QUIZ) >= 4
+    for q in QUIZ:
+        assert len(q.options) == len(set(q.options)) >= 3
+        assert 0 <= q.correct < len(q.options)
+        assert q.explanation
+    assert len({q.correct for q in QUIZ}) > 1  # poprawna nie zawsze na tym samym miejscu

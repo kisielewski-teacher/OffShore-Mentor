@@ -18,6 +18,13 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+### Tryb „Mentor”
+
+- Trzy zadania z celem: wybór floty dla stałego scenariusza, z oceną i podpowiedzią.
+- Quiz z 5 pytaniami o heurystykę i solver, z wyjaśnieniami.
+- Lepsza dostępność: ciemniejsze przyciski (kontrast WCAG AA), cele dotykowe 44 px, widoczny fokus.
+- Test dostępności `testy/dostepnosc.js`.
+
 ### Model utraconej energii
 
 - Turbiny mają różną moc (8, 10, 12 lub 15 MW).
