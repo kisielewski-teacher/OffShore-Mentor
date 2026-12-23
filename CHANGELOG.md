@@ -18,6 +18,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Bez modelu AI (np. w wersji online) aplikacja mówi, że mentor AI działa w wersji na komputerze.
 - Mentor AI: odpowiedź z liczbą spoza symulacji dostaje ostrzeżenie; model dostaje dokładniejszy opis
   kosztu i utraconej energii (z podziałem na naprawy zaplanowane i niezaplanowane); przy Bieliku widać autorów i licencję. Nowy skrypt
   `tools/porownaj_modele.py` mierzy czas i błędne liczby.

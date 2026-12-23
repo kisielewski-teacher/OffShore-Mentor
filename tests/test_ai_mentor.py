@@ -467,3 +467,16 @@ def test_app_passes_the_lost_energy_split_to_the_mentor(monkeypatch):
     assert not at.exception
     s = seen[0]
     assert s.unplanned and 0 < s.lost_unplanned_mwh < s.lost_mwh
+
+
+def test_app_without_a_model_explains_where_the_mentor_works(monkeypatch):
+    """W wersji online nie ma Ollamy: komisja nie może dostać samej instrukcji instalacji."""
+    from streamlit.testing.v1 import AppTest
+
+    from tests.test_app_smoke import APP_PATH
+
+    monkeypatch.setattr(ai_mentor, "ai_available", lambda: False)
+    at = AppTest.from_file(APP_PATH, default_timeout=120).run()
+    next(b for b in at.button if b.label == "Start symulacji").click().run()
+    note = next(c.value for c in at.caption if "Mentor AI" in c.value)
+    assert "w wersji zainstalowanej na komputerze" in note and "HF_TOKEN" not in note

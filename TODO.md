@@ -9,7 +9,7 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 ## Do zrobienia — konkurs HH (zakres prac i podział: Wodziński = interfejs i wdrożenie, Duras = logika i dane, Piekarski = edukacja i opis)
 
 - [ ] Realne dane pogodowe (zrobione: lata 2023–2025, wiatr 100 m do produkcji, wykres okien, źródło w aplikacji): na konkurs zostaje darmowe API (decyzja z 2026-12-23); **licencja przed sprzedażą** — darmowe API Open-Meteo jest niekomercyjne, więc przy sprzedaży pobrać dane z ERA5 (Copernicus, wymaga konta) albo wykupić plan komercyjny.
-- [ ] Interfejs i wdrożenie (Wodziński): pokazać nowe wskaźniki i tryb „Mentor” w `streamlit_app.py` (772 linie, rozważyć podział na moduły) oraz wdrożyć wersję online na potrzeby konkursu.
+- [ ] Wdrożenie online jako zapas (pokaz będzie z laptopa, przez `uruchom.bat`; zrobić, jeśli będzie potrzebny link): na `share.streamlit.io` zalogować się kontem GitHub z dostępem do repozytorium, wybrać `kisielewski-teacher/OffShore-Mentor`, gałąź `master`, plik `streamlit_app.py`, a w ustawieniach zaawansowanych Python 3.12. Po wdrożeniu przejść wszystkie zakładki (solver na słabym serwerze może dać gorszy wynik) i otworzyć stronę przed samym pokazem, bo uśpiona budzi się z opóźnieniem. Pakiety dla Linuksa sprawdzone (2026-12-23), samej aplikacji na Linuksie nie uruchamiano. Mentor AI online nie działa (brak Ollamy).
 - [ ] Opis projektu na konkurs (Piekarski): osobny od dokumentacji sprzedażowej. README i podręcznik ucznia opisują dziś instalację i obsługę, a nie założenia edukacyjne.
 - [ ] Zdecydować, co z kierunkiem sprzedażowym: obecne zadania dotyczą licencji i `.exe`. Po konkursie wrócić do nich albo je odłożyć.
 

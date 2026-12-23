@@ -1024,7 +1024,7 @@ with tab3:
 
         st.markdown("### 3. Zapytaj mentora AI (opcjonalnie)")
         if not ai_available():
-            st.caption("Mentor AI jest wyłączony. Najprościej i za darmo: zainstaluj Ollama (ollama.com) i pobierz model, np. `ollama pull llama3.2:3b` (po polsku lepszy jest Bielik). Alternatywa: zmienna `HF_TOKEN` z Hugging Face (wymaga konta z kartą). Reszta aplikacji działa bez niego.")
+            st.caption("Mentor AI nie jest tu dostępny. Działa w wersji zainstalowanej na komputerze, z darmową Ollamą i modelem językowym (po polsku najlepiej Bielik), więc żadne dane nie wychodzą z komputera. Reszta aplikacji działa bez niego.")
         else:
             st.caption("Po kliknięciu do wybranego modelu (lokalna Ollama nie wysyła nic poza komputer; Hugging Face i Anthropic to zewnętrzne API) trafiają tylko liczby z tej symulacji i Twoje pytanie. Nie wpisuj w pytaniu danych osobowych. Mentor odpowiada pytaniem naprowadzającym, nie gotowym rozwiązaniem.")
             credit = model_credit()

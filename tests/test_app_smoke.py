@@ -127,8 +127,8 @@ def test_mentor_ai_section_is_safe_without_credentials(monkeypatch):
     next(b for b in at.button if b.label == "Start symulacji").click().run(timeout=60)
     assert not at.exception
     ask = [b for b in at.button if b.key == "ai_ask"]
-    if not ask:  # SDK niezainstalowany: sekcja pokazuje podpowiedź instalacji
-        assert any("HF_TOKEN" in c.value for c in at.caption)
+    if not ask:  # brak dostawcy: sekcja mówi, gdzie mentor AI działa
+        assert any("w wersji zainstalowanej na komputerze" in c.value for c in at.caption)
         return
     next(t for t in at.text_input if t.key == "ai_question").set_value("Dlaczego?")
     ask[0].click().run(timeout=60)
