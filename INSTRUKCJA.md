@@ -262,6 +262,7 @@ Pod tabelą harmonogramu znajduje się przycisk **„Porównaj z rozwiązaniem o
 
 - Przycisk jest **wyłączony**, gdy liczba usterek przekracza limit solvera (40) – ILP na dużej liczbie usterek mógłby zawiesić UI na dłuższy czas. Zmniejsz **Liczbę usterek** i uruchom symulację ponownie, aby porównanie było dostępne.
 - Solver ma limit czasu obliczeń (8 s); jeśli go nie zmieści, zwraca najlepsze dotąd znalezione rozwiązanie (nie zawsze dowiedzione optimum).
+- Przy dużym modelu solver nie liczy wszystkiego naraz: zaczyna od planu heurystyki i poprawia go częściami (dwa statki, potem jeden tydzień). Wtedy nie dowodzi optimum.
 
 Po obliczeniu wyniku pojawiają się metryki:
 

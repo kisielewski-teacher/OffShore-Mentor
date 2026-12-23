@@ -29,6 +29,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Załoga jednego zespołu ma 11 h nieprzerwanego odpoczynku; krótsza przerwa nie przerywa zmiany (najwyżej 13 h od początku do końca).
 - Jeden zespół w każdym tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy.
 - Statek z dwoma zespołami pracuje najwyżej 96 h w tygodniu.
+- Solver przy dużym modelu poprawia plan heurystyki częściami, więc częściej znajduje tańszy plan w limicie czasu.
 - Usunięty przełącznik „Dzień pracy = 8h”.
 - Nowe wydanie podręcznika ucznia, budowane skryptem `tools/podrecznik.py`.
 - Domyślna liczba usterek to 40 (było 30), żeby w domyślnym scenariuszu było co analizować.

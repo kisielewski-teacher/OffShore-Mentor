@@ -13,6 +13,7 @@ from planner.plan import (
     plan_repairs,
     total_lost_energy_mwh,
 )
+from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from tests._helpers import assert_schedule_invariants
 from tests.test_planner import SPREAD_WINDOWS, _crew_vessel, _seq_fault, assert_crew_rest
 
@@ -310,3 +311,23 @@ def test_solver_keeps_96_hour_week_of_two_teams():
     sched, _, _ = solve_optimal_schedule(faults, [Window("W", 0, 168, 0.5, 5.0)], vessels)
     assert sum(r["start"] is not None for r in sched) == 16
     assert_crew_rest(sched, vessels)
+
+
+def test_solver_improves_heuristic_on_large_model():
+    """Lipiec 2024, 30 usterek: model za duży, by CBC rozwiązał go w całości w limicie."""
+    faults, vessels, data = gen_faults(30), gen_vessels(), load_weather()
+    start = available_scenarios(data)["Lipiec 2024"]
+    windows = windows_from_weather(data, start, 14, 1.5, 15.0)
+    wind = wind_from_weather(data, start, 14)
+
+    def total(schedule, cost):
+        return cost + 500 * total_lost_energy_mwh(faults, schedule, 336, wind)
+
+    heuristic = plan_repairs(faults, windows, vessels)
+    schedule, cost, meta = solve_optimal_schedule(
+        faults, windows, vessels, energy_price_pln_mwh=500, horizon_h=336, wind=wind
+    )
+    assert total(schedule, cost) < 0.95 * total(*heuristic)
+    assert meta["status"] == "time_limit"
+    assert_schedule_invariants(faults, windows, vessels, schedule, cost)
+    assert_crew_rest(schedule, vessels)

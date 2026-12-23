@@ -12,7 +12,7 @@ import tempfile
 import time
 import warnings
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import pulp
 
@@ -51,6 +51,9 @@ SOLVER_TIME_LIMIT_S = 8.0
 # Co ile godzin solver może rozpocząć operację w oknie. 1 h daje za duży model
 # na limit czasu, 4 h gubi naprawy; starty heurystyki dochodzą osobno.
 SOLVER_START_STEP_H = 2
+# Powyżej tylu kandydatów CBC nie zdąży w limicie poprawić planu, licząc cały
+# model naraz, więc poprawia plan heurystyki częściami.
+SOLVER_WHOLE_MODEL_MAX = 4000
 
 _URGENCY_WEIGHT = {1: 3, 2: 2, 3: 1}
 
@@ -159,6 +162,42 @@ def _add_week_constraints(prob: "pulp.LpProblem", vid: str, busy: Dict) -> None:
                     prob += z + busy[h] <= 1
             free.append(z)
         prob += pulp.lpSum(free) >= 1
+
+
+def _improve_by_parts(
+    prob: "pulp.LpProblem",
+    x: Dict,
+    candidates: List[Dict],
+    vessels: List[Vessel],
+    start: List[int],
+    objective: Callable[[List[int]], float],
+    deadline: float,
+    part_limit_s: float,
+) -> List[int]:
+    """Zaczyna od planu `start` i po kolei zwalnia część decyzji (dwa statki,
+    potem jeden tydzień), resztę trzymając bez zmian. Kończy po `deadline`
+    albo gdy żadna część nie daje już poprawy.
+    """
+    parts = [
+        [c["vessel_id"] != v.vessel_id for c in candidates] for v in vessels
+    ] + [
+        [c["start"] // WEEK_HOURS == week for c in candidates]
+        for week in sorted({c["start"] // WEEK_HOURS for c in candidates})
+    ]
+    parts = [free for free in parts if any(free)]
+    best, without_gain, turn = list(start), 0, 0
+    while without_gain < len(parts) and time.perf_counter() < deadline:
+        kept = set(best)
+        for i, free in enumerate(parts[turn % len(parts)]):
+            x[i].lowBound, x[i].upBound = (0, 1) if free else (int(i in kept),) * 2
+        prob.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=part_limit_s))
+        turn += 1
+        without_gain += 1
+        if prob.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible):
+            found = [i for i in x if (pulp.value(x[i]) or 0) > 0.5]
+            if objective(found) < objective(best) - 1e-6:
+                best, without_gain = found, 0
+    return best
 
 
 def solve_optimal_schedule(
@@ -344,53 +383,58 @@ def solve_optimal_schedule(
     )
     prob += cost_term + pulp.lpSum(rate[d[0]] * y[d] for d in y) - urgency_term
 
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        log_path = str(Path(tmp_dir) / "cbc.log")
-        solver = pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit_s, logPath=log_path)
-        try:
-            prob.solve(solver)
-        except Exception:
-            logger.exception("Solver PuLP/CBC nie powiódł się")
-            schedule = _unassigned_rows(assigned_ids=set())
-            meta = {
-                "status": "infeasible",
-                "runtime_s": time.perf_counter() - t0,
-                "objective_value": None,
-                "unassigned_weighted": unassigned_weighted_count(faults, schedule),
-                "num_candidates": len(candidates),
-                "num_faults": len(faults),
-                "num_vessels": len(vessels),
-                "time_limit_s": time_limit_s,
-                "big_m": big_m,
-            }
-            return schedule, 0.0, meta
-
-        log_text = ""
-        try:
-            log_text = Path(log_path).read_text(encoding="utf-8", errors="ignore")
-        except Exception:
-            logger.exception("Nie udało się odczytać logu solvera CBC")
-
-    if "Stopped on time limit" in log_text:
-        status = "time_limit"
-    elif "Optimal solution found" in log_text:
-        status = "optimal"
-    else:
-        # nieznana/nierozstrzygnięta treść logu - nie okłamuj jury statusem "optimal"
-        status = "time_limit"
-
-    # Bez rozwiązania całkowitoliczbowego wartości zmiennych nie tworzą planu.
-    solved = prob.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
-    chosen = [i for i in x if solved and (pulp.value(x[i]) or 0) > 0.5]
-
     def _objective(idxs: List[int]) -> float:
         days = set().union(*(_days(candidates[i]) for i in idxs)) if idxs else set()
         return sum(rate[v] for v, _ in days) + sum(
             values[i] - big_m * _urgency_weight(candidates[i]["priority"]) for i in idxs
         )
 
-    if not solved or _objective(hint) < _objective(chosen) - 1e-6:
-        chosen, status = hint, "time_limit"
+    try:
+        if len(candidates) > SOLVER_WHOLE_MODEL_MAX:
+            chosen = _improve_by_parts(
+                prob, x, candidates, vessels, hint, _objective,
+                deadline=t0 + time_limit_s, part_limit_s=time_limit_s / 4,
+            )
+            status = "time_limit"
+        else:
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                log_path = str(Path(tmp_dir) / "cbc.log")
+                prob.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit_s, logPath=log_path))
+                log_text = ""
+                try:
+                    log_text = Path(log_path).read_text(encoding="utf-8", errors="ignore")
+                except Exception:
+                    logger.exception("Nie udało się odczytać logu solvera CBC")
+
+            if "Stopped on time limit" in log_text:
+                status = "time_limit"
+            elif "Optimal solution found" in log_text:
+                status = "optimal"
+            else:
+                # nieznana/nierozstrzygnięta treść logu - nie okłamuj jury statusem "optimal"
+                status = "time_limit"
+
+            # Bez rozwiązania całkowitoliczbowego wartości zmiennych nie tworzą planu.
+            solved = prob.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
+            chosen = [i for i in x if solved and (pulp.value(x[i]) or 0) > 0.5]
+            if not solved or _objective(hint) < _objective(chosen) - 1e-6:
+                chosen, status = hint, "time_limit"
+    except Exception:
+        logger.exception("Solver PuLP/CBC nie powiódł się")
+        schedule = _unassigned_rows(assigned_ids=set())
+        meta = {
+            "status": "infeasible",
+            "runtime_s": time.perf_counter() - t0,
+            "objective_value": None,
+            "unassigned_weighted": unassigned_weighted_count(faults, schedule),
+            "num_candidates": len(candidates),
+            "num_faults": len(faults),
+            "num_vessels": len(vessels),
+            "time_limit_s": time_limit_s,
+            "big_m": big_m,
+        }
+        return schedule, 0.0, meta
+
     assigned_ids = {candidates[i]["fault_id"] for i in chosen}
 
     schedule_rows = []
