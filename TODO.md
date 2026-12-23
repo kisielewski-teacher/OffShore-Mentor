@@ -26,7 +26,6 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 
 ## Do zrobienia — jakość / utrzymanie
 
-- [ ] Ostrzeżenia w testach: `Image.getdata` jest przestarzałe w Pillow 14 (użyć `get_flattened_data` w `tests/test_visual.py`) i ostrzeżenie o palecie z przezroczystością przy wczytywaniu `assets/statek.png` — przekonwertować źródła ikon do prawdziwego RGBA.
 - [ ] Brak CI (np. GitHub Actions) uruchamiającego `pytest` + `ruff` automatycznie przy każdym push/PR — zalecane przed sprzedażą, aby wyłapywać regresje.
 
 ## Do zrobienia — materiały sprzedażowe

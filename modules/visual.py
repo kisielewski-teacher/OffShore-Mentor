@@ -68,7 +68,8 @@ def _ensure_icon_atlas() -> bool:
     if atlas_path.exists() and _atlas_is_current(atlas_path):
         try:
             from PIL import Image
-            globals()["_ICON_ATLAS_WIDTH"] = Image.open(atlas_path).size[0]
+            with Image.open(atlas_path) as im:
+                globals()["_ICON_ATLAS_WIDTH"] = im.size[0]
         except Exception:
             globals()["_ICON_ATLAS_WIDTH"] = None
         return True

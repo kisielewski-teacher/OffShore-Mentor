@@ -1,3 +1,5 @@
+import gc
+import warnings
 from pathlib import Path
 
 from modules import visual
@@ -101,7 +103,7 @@ def test_atlas_icons_have_transparent_background_and_opaque_glyph(tmp_path, monk
         # narożniki (tło) przezroczyste, a w ikonie jest sporo nieprzezroczystych pikseli
         for xy in [(0, 0), (63, 0), (0, 63), (63, 63)]:
             assert alpha.getpixel(xy) == 0, f"nieprzezroczyste tło w narożniku {xy}"
-        opaque = sum(1 for a in alpha.getdata() if a > 200)
+        opaque = sum(1 for a in alpha.get_flattened_data() if a > 200)
         assert 80 < opaque < 64 * 64 * 0.8
 
 
@@ -130,3 +132,12 @@ def test_stale_atlas_version_is_rebuilt(tmp_path, monkeypatch):
     assert visual._ensure_icon_atlas()
     corner = Image.open(static_dir / "icons.png").convert("RGBA").getpixel((0, 0))
     assert corner[3] == 0
+
+
+def test_reading_current_atlas_closes_the_file():
+    visual._ensure_icon_atlas()  # pierwsze wywołanie może dopiero zbudować atlas
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ResourceWarning)
+        visual._ensure_icon_atlas()
+        gc.collect()
+    assert [str(w.message) for w in caught if "icons.png" in str(w.message)] == []
