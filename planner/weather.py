@@ -1,6 +1,6 @@
-"""Scenariusze na realnych danych pogodowych (Bałtyk, 2024).
+"""Scenariusze na realnych danych pogodowych (Bałtyk, 2023–2025).
 
-Dane godzinowe (wysokość fali Hs i wiatr 10 m) leżą w `data/` i są wczytywane
+Dane godzinowe (wysokość fali Hs, wiatr 10 m i 100 m) leżą w `data/` i są wczytywane
 offline; skrypt `tools/pobierz_pogode.py` pobiera je z Open-Meteo (CC BY 4.0,
 reanaliza ERA5 / ECMWF).
 """
@@ -10,9 +10,9 @@ from typing import Dict, List, Optional
 
 import pandas as pd
 
-from planner.plan import Window
+from planner.plan import WIND_SHEAR, Window
 
-DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "pogoda_baltyk_2024.csv"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 _MONTHS_PL = [
     "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
     "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień",
@@ -20,13 +20,14 @@ _MONTHS_PL = [
 
 
 @lru_cache(maxsize=2)
-def _load(path: str) -> pd.DataFrame:
-    return pd.read_csv(path, parse_dates=["time"])
+def _load(path: Optional[str]) -> pd.DataFrame:
+    files = [path] if path else sorted(DATA_DIR.glob("pogoda_baltyk_*.csv"))
+    return pd.concat([pd.read_csv(f, parse_dates=["time"]) for f in files], ignore_index=True)
 
 
 def load_weather(path: Optional[Path] = None) -> pd.DataFrame:
-    """Wczytuje tabelę godzinową: time, hs_m, wind_ms (puste = brak pomiaru)."""
-    return _load(str(path or DATA_FILE)).copy()
+    """Tabela godzinowa ze wszystkich lat: time, hs_m, wind_ms, wind100_ms (puste = brak pomiaru)."""
+    return _load(str(path) if path else None).copy()
 
 
 def available_scenarios(df: pd.DataFrame) -> Dict[str, int]:
@@ -42,9 +43,16 @@ def available_scenarios(df: pd.DataFrame) -> Dict[str, int]:
 
 
 def wind_from_weather(df: pd.DataFrame, start_hour: int, horizon_days: int) -> List[float]:
-    """Godzinowy wiatr 10 m od `start_hour`, liczony jak czas okien (NaN = brak)."""
+    """Godzinowy wiatr do liczenia produkcji, od `start_hour` (NaN = brak).
+
+    Krzywa mocy przyjmuje wiatr 10 m, więc pomiar ze 100 m (bliższy piasty)
+    jest przeliczany na równoważny wiatr 10 m tym samym prawem potęgowym.
+    """
     chunk = df.iloc[start_hour : start_hour + horizon_days * 24]
-    return [float(v) for v in chunk["wind_ms"]]
+    wind = chunk["wind_ms"]
+    if "wind100_ms" in chunk:
+        wind = (chunk["wind100_ms"] / (100 / 10) ** WIND_SHEAR).fillna(wind)
+    return [float(v) for v in wind]
 
 
 def windows_from_weather(

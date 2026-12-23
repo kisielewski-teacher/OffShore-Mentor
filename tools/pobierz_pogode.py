@@ -29,7 +29,7 @@ def main(year: int) -> None:
     )["hourly"]
     wind = _get(
         f"https://archive-api.open-meteo.com/v1/archive?latitude={LAT}&longitude={LON}"
-        f"&{span}&hourly=wind_speed_10m&wind_speed_unit=ms"
+        f"&{span}&hourly=wind_speed_10m,wind_speed_100m&wind_speed_unit=ms"
     )["hourly"]
     if marine["time"] != wind["time"]:
         raise SystemExit("Różne osie czasu w odpowiedziach API")
@@ -37,9 +37,9 @@ def main(year: int) -> None:
     path = OUT_DIR / f"pogoda_baltyk_{year}.csv"
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["time", "hs_m", "wind_ms"])
-        for t, hs, ws in zip(marine["time"], marine["wave_height"], wind["wind_speed_10m"]):
-            w.writerow([t, "" if hs is None else hs, "" if ws is None else ws])
+        w.writerow(["time", "hs_m", "wind_ms", "wind100_ms"])
+        for t, hs, ws, ws100 in zip(marine["time"], marine["wave_height"], wind["wind_speed_10m"], wind["wind_speed_100m"]):
+            w.writerow([t] + ["" if v is None else v for v in (hs, ws, ws100)])
     print(f"Zapisano {len(marine['time'])} godzin do {path}")
 
 

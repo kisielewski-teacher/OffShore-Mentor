@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from planner.plan import feasible, gen_faults, gen_vessels, plan_repairs
+from planner.plan import HUB_WIND_FACTOR, feasible, gen_faults, gen_vessels, plan_repairs
 from planner.weather import (
     available_scenarios,
     load_weather,
@@ -11,6 +11,7 @@ from planner.weather import (
     windows_from_weather,
 )
 from tests._helpers import assert_schedule_invariants
+from viz.weather_chart import weather_charts
 
 
 def _df(hs, ws):
@@ -79,7 +80,7 @@ def test_start_beyond_data_gives_no_windows_instead_of_crash():
 def test_scenarios_cover_all_months_and_fit_in_data():
     df = load_weather()
     sc = available_scenarios(df)
-    assert len(sc) == 12
+    assert len(sc) == 3 * 12
     for label, start_h in sc.items():
         assert 0 <= start_h and start_h + 30 * 24 <= len(df)
 
@@ -106,3 +107,44 @@ def test_planning_on_real_weather_keeps_invariants(month_idx):
 def test_wind_from_weather_is_aligned_with_window_hours():
     df = _df([0.5] * 30, list(range(30)))
     assert wind_from_weather(df, 2, 1) == [float(v) for v in range(2, 26)]
+
+
+# ------------------------------
+#   Więcej lat, wiatr na 100 m, wykres okien
+# ------------------------------
+
+
+def test_data_covers_several_years_without_gaps():
+    df = load_weather()
+    assert set(df["time"].dt.year) == {2023, 2024, 2025}
+    assert (df["time"].diff().dropna() == pd.Timedelta("1h")).all()
+    labels = available_scenarios(df)
+    assert {"Styczeń 2023", "Lipiec 2024", "Grudzień 2025"} <= set(labels)
+
+
+def test_production_wind_comes_from_100_m_measurement():
+    df = _df([0.5, 0.5], [5.0, 5.0])
+    df["wind100_ms"] = [10.0, float("nan")]
+    series = wind_from_weather(df, 0, 1)
+    # seria jest przeliczana na 10 m, więc krzywa mocy odtwarza wiatr na piaście (140 m) z pomiaru na 100 m
+    assert series[0] * HUB_WIND_FACTOR == pytest.approx(10.0 * 1.4**0.11)
+    assert series[1] == 5.0  # brak pomiaru na 100 m: wiatr 10 m
+
+
+def test_safety_windows_still_use_10_m_wind():
+    df = _df([0.5] * 3, [5.0] * 3)
+    df["wind100_ms"] = [30.0] * 3
+    assert [(w.start, w.end) for w in windows_from_weather(df, 0, 1, 1.5, 15.0)] == [(0, 3)]
+
+
+def test_weather_chart_marks_windows_and_thresholds():
+    df = _df([0.5, 3.0, 0.5], [5.0, 5.0, 5.0])
+    windows = windows_from_weather(df, 0, 1, 1.5, 15.0)
+    charts = weather_charts(windows, 24, 1.5, 15.0, df)
+    assert len(charts) == 2  # fala i wiatr
+    text = str([c.to_dict() for c in charts])
+    assert "Hs [m]" in text and "Wiatr [m/s]" in text and "Okno pogodowe" in text
+    # złożony wykres (vconcat) nie dopasowuje się w Streamlit do szerokości ekranu telefonu
+    assert "vconcat" not in text
+    # pogoda losowa nie ma pomiarów godzinowych: same okna
+    assert len(weather_charts(windows, 24, 1.5, 15.0)) == 1

@@ -37,8 +37,8 @@ sprawdzić ich licencje (`pip-licenses`).
 
 ## Dane pogodowe
 
-Plik `data/pogoda_baltyk_2024.csv` zawiera godzinowe dane Hs i wiatru 10 m dla
-środka farmy (55,0 N, 16,9 E) za rok 2024, pobrane z Open-Meteo (Marine API
+Pliki `data/pogoda_baltyk_*.csv` zawierają godzinowe dane Hs i wiatru (10 m i 100 m) dla
+środka farmy (55,0 N, 16,9 E) za lata 2023–2025, pobrane z Open-Meteo (Marine API
 i Historical Weather API; reanaliza ERA5, Copernicus/ECMWF). Licencja danych:
 CC BY 4.0 — wymagana atrybucja „Weather data by Open-Meteo.com”. Darmowy
 dostęp do API Open-Meteo jest przeznaczony do użytku niekomercyjnego; przed

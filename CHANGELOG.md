@@ -18,6 +18,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Wykres „Pogoda i okna pogodowe” z progami Hs i wiatru oraz źródłem danych.
+- Pogoda rzeczywista z lat 2023–2025; do produkcji energii służy wiatr na 100 m, do progów bezpieczeństwa nadal 10 m.
+
 - Tabele, dymki i legenda wykresów mają polskie nazwy kolumn; puste pola pokazują „—” zamiast `None`.
 - Cała aplikacja pokazuje liczby po polsku (`1 318 000`, `1,5 m`): wskaźniki, opisy, tabele, wykresy, suwaki progów i dane dla mentora AI.
 ### Tryb „Mentor”

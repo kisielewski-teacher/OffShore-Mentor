@@ -20,6 +20,7 @@ from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
 from modules import visual
 from viz.gantt import gantt_chart
+from viz.weather_chart import weather_charts
 
 CHART_USERMETA = {"embedOptions": {"formatLocale": VEGA_LOCALE}}
 
@@ -298,7 +299,7 @@ with col2:
     weather_choice = st.selectbox(
         "Pogoda",
         ["Losowa (syntetyczna)"] + [f"Rzeczywista: {k}" for k in _scenarios],
-        help="Rzeczywiste dane godzinowe Hs i wiatru z Bałtyku (2024, Open-Meteo/ERA5, CC BY 4.0). "
+        help="Rzeczywiste dane godzinowe Hs i wiatru z Bałtyku (2023–2025, Open-Meteo/ERA5, CC BY 4.0). "
         "Okna pogodowe powstają z godzin poniżej ustawionych progów.",
     )
 with col3:
@@ -397,6 +398,26 @@ with tab1:
             help="Utracona energia × cena energii z suwaka.",
         )
         col_k6.metric("Koszt + strata [PLN]", pl_number(tot_cost + lost_pln))
+
+        st.markdown("---")
+
+        # Pogoda i okna
+        st.subheader("🌊 Pogoda i okna pogodowe")
+        sim = st.session_state.sim_params
+        hours = None
+        if sim["weather"].startswith("Rzeczywista: "):
+            start_h = _scenarios[sim["weather"].removeprefix("Rzeczywista: ")]
+            hours = _weather_df.iloc[start_h : start_h + 14 * 24]
+        for panel in weather_charts(windows, 14 * 24, sim["hs_thr"], sim["wind_thr"], hours):
+            st.altair_chart(panel.properties(usermeta=CHART_USERMETA), width="stretch")
+        if hours is None:
+            st.caption("Pogoda losowa: zielone pasy to okna, w których statek może pracować. Przebieg fali i wiatru zobaczysz po wyborze pogody rzeczywistej.")
+        else:
+            st.caption(
+                "Okno powstaje, gdy fala (Hs) i wiatr na 10 m są jednocześnie poniżej progów (czerwone linie). "
+                "Dane: [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), reanaliza ERA5. "
+                "To wartości z modelu w siatce ok. 5 km, nie z boi na morzu."
+            )
 
         st.markdown("---")
 

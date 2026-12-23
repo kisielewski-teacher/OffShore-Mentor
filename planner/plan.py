@@ -319,7 +319,8 @@ RATED_MS = 11.5
 CUT_OUT_MS = 25.0
 # Wiatr w danych jest z 10 m; na piaście (ok. 140 m) wieje mocniej (prawo potęgowe,
 # wykładnik 0,11 dla otwartego morza: Hsu i in. 1994, J. Appl. Meteorol. 33).
-HUB_WIND_FACTOR = (140 / 10) ** 0.11
+WIND_SHEAR = 0.11
+HUB_WIND_FACTOR = (140 / 10) ** WIND_SHEAR
 
 # Zaokrąglenie z pierwszej polskiej aukcji offshore (URE, 17.12.2025: 476,88-492,32
 # zł/MWh). To cena wsparcia, nie rynkowa; użytkownik może ją zmienić w aplikacji.

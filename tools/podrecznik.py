@@ -216,7 +216,7 @@ def fig_modules():
     for x, text in engines:
         _node(ax, x, 40, 20, 11, text, "#2563EB", "#EFF6FF")
         _arrow(ax, (x, 53), (x, 46.5))
-    for x, text in ((13, "planner/weather.py\n+ data/ (Bałtyk 2024)"), (37, "modules/visual.py\nmapa i animacja"),
+    for x, text in ((13, "planner/weather.py\n+ data/ (Bałtyk 2023–25)"), (37, "modules/visual.py\nmapa i animacja"),
                     (63, "viz/gantt.py\nwykres Gantta"), (87, "przygotuj_ai.ps1\nOllama + model")):
         _node(ax, x, 21, 20, 9, text, "#64748B", "#F1F5F9")
     _node(ax, 50, 6, 70, 6, "tests/ — testy automatyczne   •   assets/ — ikony   •   logs/ — dziennik",
@@ -301,7 +301,7 @@ def story_part1():
              "przestoju to stracony prąd? Mój program pokazuje, jak można to zaplanować.”")
     s += chapter("2. Krótkie przedstawienie aplikacji")
     s.append(P("Offshore Mentor to interaktywny symulator. Generuje usterki turbin i flotę statków, bierze pogodę "
-               "losową albo prawdziwą z Bałtyku z 2024 roku, a potem układa harmonogram napraw: który statek płynie "
+               "losową albo prawdziwą z Bałtyku z lat 2023–2025, a potem układa harmonogram napraw: który statek płynie "
                "do której turbiny i kiedy. Pokazuje, ile to kosztuje i ile energii przepadło, porównuje szybki "
                "algorytm z rozwiązaniem optymalnym, symuluje wiele dni pracy floty, a w zakładce Mentor wyjaśnia, "
                "dlaczego część napraw się nie udała."))
@@ -355,7 +355,7 @@ def story_part1():
     s += chapter("5. Trudne pytania jury i gotowe odpowiedzi")
     s += qa("Skąd biorą się dane?",
             "Usterki i flota są generowane (z ustalonym ziarnem losowości, więc wyniki da się powtórzyć). Pogodę "
-            "można wybrać: losową albo prawdziwe dane godzinowe z Bałtyku z 2024 r. (wysokość fali i wiatr, "
+            "można wybrać: losową albo prawdziwe dane godzinowe z Bałtyku z lat 2023–2025 (wysokość fali i wiatr, "
             "Open-Meteo, reanaliza ERA5, licencja CC BY 4.0).")
     s += qa("Jak liczycie utraconą energię?",
             "Godzina po godzinie od zgłoszenia usterki do końca naprawy: moc turbiny (8–15 MW) razy krzywa mocy "
@@ -386,7 +386,7 @@ def story_part1():
             "W każdym tygodniu pracuje też najwyżej 48 godzin i ma 35 godzin wolnego bez przerwy. "
             "Statek z dwoma zespołami może pracować na zmiany całą dobę, ale najwyżej 96 godzin w tygodniu.")
     s += qa("Czy program działa bez internetu?",
-            "Tak, poza tłem mapy. Pogoda 2024 jest zapisana w programie, a lokalny mentor AI (Ollama) po "
+            "Tak, poza tłem mapy. Pogoda z lat 2023–2025 jest zapisana w programie, a lokalny mentor AI (Ollama) po "
             "pobraniu działa na komputerze.")
     return s
 
@@ -422,7 +422,8 @@ def story_part2(data):
                  "operacja jest dozwolona.", 0.9)
     s.append(P("Okno spełnia warunki, gdy jednocześnie wysokość fali Hs ≤ próg Hs oraz prędkość wiatru ≤ próg "
                "wiatru. Przy pogodzie rzeczywistej okna powstają z danych godzinowych, więc progi zmieniają ich "
-               "długość i liczbę. Przy pogodzie losowej wszystkie okna mają Hs do 1,4 m i wiatr do 14 m/s, więc "
+               "długość i liczbę. Na wykresie „Pogoda i okna pogodowe” widać te okna i linie progów; dane pochodzą "
+               "z modelu w siatce ok. 5 km, nie z boi. Przy pogodzie losowej wszystkie okna mają Hs do 1,4 m i wiatr do 14 m/s, więc "
                "podniesienie progów ponad domyślne nic nie zmienia."))
 
     s += chapter("8. Operacja, koszt, utracona energia")
@@ -434,8 +435,8 @@ def story_part2(data):
     s.append(P("<b>Koszt</b> = liczba dni, w których statek pracował × jego stawka dobowa. Dwie naprawy jednego "
                "dnia to jedna dniówka, dlatego opłaca się je łączyć."))
     s.append(P("<b>Krzywa mocy</b> — turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a "
-               "powyżej 25 m/s się wyłącza. Wiatr z danych (10 m nad morzem) jest przeliczany na wysokość piasty "
-               "(ok. 140 m), gdzie wieje ok. 1,34 raza mocniej (prawo potęgowe z wykładnikiem 0,11 dla otwartego morza; "
+               "powyżej 25 m/s się wyłącza. Do produkcji bierzemy wiatr z danych na 100 m i przeliczamy na wysokość piasty "
+               "(ok. 140 m); w pogodzie losowej wiatr 10 m, który na piaście jest ok. 1,34 raza silniejszy (prawo potęgowe z wykładnikiem 0,11 dla otwartego morza; "
                "Hsu i in., 1994). Krzywa jest uproszczona: turbiny referencyjne 10 i 15 MW ruszają przy 3–4 m/s, "
                "pełną moc dają przy 10,6–11,4 m/s i wyłączają się przy 25 m/s (DTU, NREL)."))
     s.append(P("<b>Utracona energia [MWh]</b> — tyle, ile turbina wyprodukowałaby od zgłoszenia usterki do końca "
@@ -499,7 +500,7 @@ def story_part3():
         ["Liczba usterek (domyślnie " + str(DEFAULT_FAULTS) + ")", "10–80", "usterki w symulacji jednorazowej"],
         ["Próg Hs [m]", "0,5–3,0", "maksymalna wysokość fali"],
         ["Próg wiatru [m/s]", "5–20", "maksymalna prędkość wiatru"],
-        ["Pogoda", "lista", "losowa albo rzeczywista z wybranego miesiąca 2024"],
+        ["Pogoda", "lista", "losowa albo rzeczywista z wybranego miesiąca 2023–2025"],
         ["Tryb wysoki kontrast", "tak/nie", "wyraźniejsza mapa na projektorze"],
         ["Szybkość animacji [kl/s]", "1–20", "tempo animacji statku"],
         [f"Cena energii [PLN/MWh] (domyślnie {PRICE})", "200–1000", "wycena utraconej energii"],
