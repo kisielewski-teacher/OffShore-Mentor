@@ -26,7 +26,9 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 
 ## Do zrobienia — jakość / utrzymanie
 
-- [ ] Brak CI (np. GitHub Actions) uruchamiającego `pytest` + `ruff` automatycznie przy każdym push/PR — zalecane przed sprzedażą, aby wyłapywać regresje.
+- [ ] Aktualizacja pakietów (sprawdzone 2026-12-23): `pillow 12.1.0` ma znane luki (poprawki do 13.0.0; aplikacja otwiera tylko własne obrazki, więc ryzyko małe); najnowsze `streamlit`, `pandas 3` i `pillow 13` przechodzą testy, ale nie były sprawdzone w przeglądarce. Zaktualizować w `requirements.txt`, sprawdzić `testy/zrzuty.js` i licencje.
+- [ ] `PuLP 4` psuje solver (brak `PULP_CBC_CMD`, aplikacja po cichu oddaje plan heurystyki): zostać przy 3.3.2, dopóki `planner/optimizer.py` nie zostanie przerobiony. Nowy `ruff 0.17` zgłasza też 280 uwag, więc aktualizować go osobno.
+- [ ] Ostrzeżenie w testach na czystej instalacji (numpy 2.5, `tests/test_weather.py:120`, jednostka „generic” w timedelta): `requirements.txt` nie przypina numpy, więc nowa wersja może to kiedyś zamienić w błąd; przypiąć numpy albo poprawić po aktualizacji pandas.
 
 ## Do zrobienia — materiały sprzedażowe
 

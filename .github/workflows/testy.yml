@@ -1,0 +1,32 @@
+name: testy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testy:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows: komputer z pokazem; Linux: wdrożenie w Streamlit Cloud.
+        os: [windows-latest, ubuntu-latest]
+        # 3.14: laptop z pokazem; 3.12: instaluje go uruchom.bat.
+        python: ["3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m ruff check .
+      - run: python -m pytest -q
