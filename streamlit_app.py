@@ -15,6 +15,7 @@ from planner.mentor import (
     diagnose_unplanned, evaluate_task, run_experiment, summarize_reasons,
 )
 from planner.formatting import COLUMN_LABELS, VEGA_LOCALE, pl_cell, pl_g, pl_number
+from planner.paths import log_path
 from planner.weather import available_scenarios, load_weather, wind_from_weather, windows_from_weather
 from planner.optimizer import solve_optimal_schedule, SOLVER_MAX_FAULTS
 from planner.simulate import run_rolling_simulation, snapshots_to_dataframe
@@ -43,9 +44,7 @@ def tip(field, fmt=None):
 
 
 # --- logging setup --------------------------------------------------
-LOG_DIR = os.path.join(os.path.dirname(__file__), "logs")
-os.makedirs(LOG_DIR, exist_ok=True)
-log_file = os.path.join(LOG_DIR, "animation.log")
+log_file = log_path(os.path.dirname(__file__), "animation.log")
 logger = logging.getLogger("offshore_app")
 logger.setLevel(logging.DEBUG)
 if not logger.handlers:

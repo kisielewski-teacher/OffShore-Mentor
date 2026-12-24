@@ -4,13 +4,15 @@ import sys
 import traceback
 from logging.handlers import RotatingFileHandler
 
+from planner.paths import log_path
+
 # Small launcher that starts the bundled Streamlit app.
 # It locates `streamlit_app.py` next to the executable (or in _MEIPASS for onefile bundles)
 # and invokes Streamlit's CLI programmatically.
 #
 # The release build runs with console=False (no visible console window - see
 # packaging/README_BUILD.md), so any startup failure here would otherwise be
-# silent. Errors are logged to logs/launcher.log and, on Windows, also shown
+# silent. Errors are logged to logs/launcher.log (see planner/paths.py) and, on Windows, also shown
 # in a native message box so end users are never left without feedback.
 
 
@@ -21,15 +23,13 @@ def _base_dir() -> str:
         return os.getcwd()
 
 
-def _setup_logger(base_dir: str) -> logging.Logger:
+def _setup_logger(log_file: str) -> logging.Logger:
     logger = logging.getLogger("offshore_launcher")
     logger.setLevel(logging.DEBUG)
     if not logger.handlers:
-        log_dir = os.path.join(base_dir, "logs")
         try:
-            os.makedirs(log_dir, exist_ok=True)
             handler = RotatingFileHandler(
-                os.path.join(log_dir, "launcher.log"),
+                log_file,
                 maxBytes=1_000_000,
                 backupCount=2,
                 encoding="utf-8",
@@ -57,7 +57,8 @@ def _show_error_dialog(title: str, message: str) -> None:
 
 def main() -> None:
     base_dir = _base_dir()
-    logger = _setup_logger(base_dir)
+    log_file = log_path(base_dir, "launcher.log")
+    logger = _setup_logger(log_file)
 
     app_path = os.path.join(base_dir, "streamlit_app.py")
     if not os.path.exists(app_path):
@@ -90,7 +91,7 @@ def main() -> None:
         _show_error_dialog(
             "OffShore Mentor - blad uruchomienia",
             "Nie udalo sie uruchomic aplikacji.\n\n"
-            "Szczegoly zapisano w pliku logs\\launcher.log obok programu.\n\n"
+            f"Szczegoly zapisano w pliku:\n{log_file}\n\n"
             + traceback.format_exc(),
         )
         sys.exit(1)

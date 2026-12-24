@@ -95,3 +95,9 @@ def test_build_adds_the_streamlit_config():
 def test_build_lets_pyinstaller_import_the_local_modules():
     """--collect-submodules szuka pakietów w osobnym procesie; bez PYTHONPATH po cichu nie zbiera nic."""
     assert re.search(r"^\$env:PYTHONPATH = \(Get-Location\)\.Path", BUILD_PS1, re.M)
+
+
+def test_build_ships_a_ready_icon_atlas():
+    """W Program Files aplikacja nie dopisze static/icons.png po instalacji."""
+    assert "static;static" in _args("--add-data")
+    assert BUILD_PS1.index("import modules.visual") < BUILD_PS1.index("pyinstaller @pyinstallerArgs")

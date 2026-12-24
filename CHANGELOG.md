@@ -20,6 +20,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 - Poprawka: `.exe` zbudowany przez `packaging\build_exe.ps1` uruchamia się (brakowało danych pogodowych, plików i metadanych Streamlit, solvera i części bibliotek) i sam otwiera przeglądarkę.
 - Poprawka: nieudany start `.exe` pokazuje jeden komunikat, zamiast uruchamiać w kółko kolejne kopie programu.
+- Poprawka: aplikacja działa z folderu, w którym nie wolno pisać (np. `Program Files`): logi trafiają wtedy do `%LOCALAPPDATA%\OffShoreMentor\logs`, a ikony mapy są gotowe w paczce.
 
 ## [1.1.0] — 2026-12-24
 

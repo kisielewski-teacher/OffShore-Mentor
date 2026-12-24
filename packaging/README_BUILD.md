@@ -43,6 +43,9 @@ Since the release build has no console, startup errors are not printed to a
 terminal. `launcher.py` writes them to `logs\launcher.log` next to the exe
 and also pops up a native Windows message box on fatal failures, so end
 users always get some feedback instead of the app silently doing nothing.
+If the app folder is read-only (installed to Program Files), both logs go to
+`%LOCALAPPDATA%\OffShoreMentor\logs` instead.
+
 The Streamlit app itself continues to log to `logs\animation.log` regardless
 of the console setting.
 

@@ -27,6 +27,7 @@ $pyinstallerArgs = @(
     "--clean",
     "--add-data", "assets;assets",
     "--add-data", "data;data",
+    "--add-data", "static;static",
     "--add-data", ".streamlit/config.toml;.streamlit",
     "--add-data", "streamlit_app.py;.",
     "--add-data", "modules;modules",
@@ -75,6 +76,11 @@ $pyinstallerArgs += @(
 # see the project folder; without this it silently collects nothing.
 $oldPythonPath = $env:PYTHONPATH
 $env:PYTHONPATH = (Get-Location).Path
+
+# The app cannot write next to itself in Program Files, so the map icons are
+# generated now and shipped with the package.
+python -c "import modules.visual, sys; sys.exit(0 if modules.visual._ICON_ATLAS_READY else 1)"
+if ($LASTEXITCODE -ne 0) { throw "Could not build static/icons.png" }
 
 Write-Host "Running pyinstaller with args: $pyinstallerArgs"
 pyinstaller @pyinstallerArgs

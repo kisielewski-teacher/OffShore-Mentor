@@ -554,7 +554,7 @@ Uruchamiaj `OffShoreMentor.exe` z katalogu `dist/OffShoreMentor/`, razem z pozos
 
 ### Logi diagnostyczne
 
-Aplikacja zapisuje logi w `logs/animation.log`, a wersja `.exe` także w `logs/launcher.log`.
+Aplikacja zapisuje logi w `logs/animation.log`, a wersja `.exe` także w `logs/launcher.log`. Gdy obok programu nie wolno pisać (np. w `Program Files`), logi są w `%LOCALAPPDATA%\OffShoreMentor\logs`.
 
 ---
 

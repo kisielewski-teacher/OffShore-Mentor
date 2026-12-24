@@ -67,7 +67,6 @@ def _ensure_icon_atlas() -> bool:
     Jeśli Pillow niedostępny – tworzy fallback z prostymi kształtami.
     Zwraca True gdy atlas jest gotowy.
     """
-    _STATIC_DIR.mkdir(parents=True, exist_ok=True)
     atlas_path = _STATIC_DIR / "icons.png"
 
     if atlas_path.exists() and _atlas_is_current(atlas_path):
@@ -82,6 +81,7 @@ def _ensure_icon_atlas() -> bool:
     try:
         from PIL import Image, ImageDraw
 
+        _STATIC_DIR.mkdir(parents=True, exist_ok=True)
         custom_files = [
             ("wind", _ASSETS_DIR / "wind-turbine.png"),
             ("port", _ASSETS_DIR / "port.png"),
