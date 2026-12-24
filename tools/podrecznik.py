@@ -1,8 +1,8 @@
 """Buduje PODRECZNIK_UCZNIA.pdf.
 
-Treść podręcznika jest w tym pliku; rysunki stałe w `docs/podrecznik/`, a rysunki
-zależne od programu (porównanie z solverem, moduły, algorytm) powstają przy
-budowaniu. Po zmianie w aplikacji popraw tekst i uruchom:
+Treść podręcznika jest w tym pliku, a wszystkie rysunki powstają przy budowaniu
+z danych programu. Po zmianie w aplikacji popraw tekst i uruchom (test
+tests/test_podrecznik.py przypomina o tym):
 
     python tools/podrecznik.py
 
@@ -55,10 +55,14 @@ from planner.plan import (  # noqa: E402
     plan_repairs,
     synthetic_wind,
     total_lost_energy_mwh,
+    transit_time_km,
+    haversine,
 )
+from planner.simulate import run_rolling_simulation  # noqa: E402
+from tools.podrecznik_odcisk import fingerprint  # noqa: E402
 
 OUT = ROOT / "PODRECZNIK_UCZNIA.pdf"
-IMG = ROOT / "docs" / "podrecznik"
+PORT_LAT, PORT_LON = 54.580, 16.860  # Ustka
 EDITION = "Wydanie: grudzień 2026"
 DEFAULT_FAULTS = 40  # domyślna wartość suwaka w streamlit_app.py
 PRICE = int(DEFAULT_ENERGY_PRICE_PLN_MWH)
@@ -176,6 +180,18 @@ def comparison_data():
     return out
 
 
+def comparison_caption(data):
+    """Wniosek zgodny ze słupkami (wynik solvera zależy od czasu, jaki zdążył dostać)."""
+    heuristic, solver = data
+    cost = round(solver[1], 2) - round(heuristic[1], 2)
+    spends = "więcej na statki" if cost > 0 else "mniej na statki" if cost < 0 else "na statki tyle samo"
+    missed = heuristic[0] - solver[0]
+    noun = "usterkę" if missed == 1 else "usterki" if missed % 10 in (2, 3, 4) and missed % 100 not in (12, 13, 14) else "usterek"
+    repairs = f"naprawia o {missed} {noun} więcej" if missed > 0 else "naprawia tyle samo usterek"
+    total = "niższy" if solver[2] < heuristic[2] else "taki sam"
+    return f"Solver wydaje {spends}, {repairs}, a koszt razem ze stratą ma {total}."
+
+
 def fig_comparison(data):
     fig, axes = plt.subplots(1, 3, figsize=(9, 3))
     titles = ("Niezaplanowane usterki", "Koszt serwisu [mln PLN]", "Koszt + strata [mln PLN]")
@@ -188,6 +204,115 @@ def fig_comparison(data):
         ax.margins(y=0.15)
         ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
+    return _png(fig)
+
+
+def fig_map():
+    faults = gen_faults(DEFAULT_FAULTS)
+    far = max(faults, key=lambda f: haversine(PORT_LAT, PORT_LON, f.lat, f.lon))
+    km = haversine(PORT_LAT, PORT_LON, far.lat, far.lon)
+    fig, ax = plt.subplots(figsize=(7, 6))
+    ax.set_facecolor("#EAF6FF")
+    ax.scatter([f.lon for f in faults], [f.lat for f in faults], s=45, color="#007BFF",
+               edgecolor="white", label="Turbiny z usterkami")
+    ax.plot([PORT_LON, far.lon], [PORT_LAT, far.lat], color="#0D9488", linewidth=2)
+    ax.scatter([far.lon], [far.lat], s=130, color="#B91C1C", edgecolor="white",
+               label=f"Najdalsza turbina: {km:.0f} km od portu")
+    ax.scatter([PORT_LON], [PORT_LAT], s=170, marker="s", color="#F2B705", edgecolor="white",
+               label="Port bazowy — Ustka")
+    ax.set_title("Schemat: farma wiatrowa na Bałtyku i port bazowy", color="#0F2A3D")
+    ax.set_xlabel("Długość geograficzna")
+    ax.set_ylabel("Szerokość geograficzna")
+    ax.set_aspect(1.73)  # 1° długości to na tej szerokości ok. 0,58° szerokości
+    ax.set_xlim(16.2, 17.4)
+    ax.set_ylim(54.52, 55.25)
+    ax.grid(alpha=0.15)
+    ax.legend(loc="lower left", fontsize=8)
+    return _png(fig)
+
+
+def fig_windows():
+    days = 4
+    windows = [w for w in gen_windows(14) if w.start < days * 24]
+    fig, ax = plt.subplots(figsize=(9, 2.6))
+    ax.axvspan(0, days * 24, color="#FDECEC")
+    for w in windows:
+        end = min(w.end, days * 24)
+        ax.axvspan(w.start, end, color="#CCFBF1")
+        ax.text((w.start + end) / 2, 0.5, f"okno\nHs {w.hs_m:.1f} m\nwiatr {w.wind_ms:.0f} m/s".replace(".", ","),
+                ha="center", va="center", fontsize=8, color="#0F2A3D")
+    ax.set_xlim(0, days * 24)
+    ax.set_xticks(range(0, days * 24 + 1, 12))
+    ax.set_yticks([])
+    ax.set_xlabel("Czas [godziny od startu]")
+    ax.set_title("Zielone: okno pogodowe. Czerwone: zła pogoda, statki czekają", fontsize=10, color="#0F2A3D")
+    return _png(fig)
+
+
+def _first_repair():
+    """Pierwsza naprawa z domyślnego planu i jej usterka."""
+    faults = gen_faults(DEFAULT_FAULTS)
+    schedule, _ = plan_repairs(faults, gen_windows(14), gen_vessels())
+    row = min((r for r in schedule if r["start"] is not None), key=lambda r: (r["start"], r["fault_id"]))
+    return row, next(f for f in faults if f.fault_id == row["fault_id"])
+
+
+def fig_operation():
+    row, fault = _first_repair()
+    speed = next(v.speed_kn for v in gen_vessels() if v.vessel_id == row["vessel_id"])
+    transit = transit_time_km(row["distance_km"], speed)
+    parts = [("Dopłynięcie", transit, "#278CFF"), ("Naprawa\nna turbinie", fault.repair_hours, "#2FA39A"),
+             ("Powrót", transit, "#278CFF")]
+    fig, ax = plt.subplots(figsize=(9, 2.4))
+    start = 0.0
+    for label, hours, color in parts:
+        ax.barh(0, hours, left=start, color=color, edgecolor="white", height=1)
+        ax.text(start + hours / 2, 0, f"{label}\n{hours:.1f} h".replace(".", ","), ha="center", va="center",
+                fontsize=9, color="white", fontweight="bold")
+        start += hours
+    ax.set_xlim(0, start)
+    ax.set_yticks([])
+    ax.set_xlabel("Czas trwania operacji [h]")
+    ax.set_title(f"Pełna operacja {row['fault_id']} ({row['vessel_name']}): tam + naprawa + z powrotem",
+                 fontsize=10, color="#0F2A3D")
+    return _png(fig)
+
+
+def fig_backlog():
+    days = 14
+    faults = gen_faults(DEFAULT_FAULTS, arrival_horizon_h=days * 24)
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
+    for count, color, label in ((1, "#B91C1C", "1 statek"), (4, "#0D9488", "4 statki")):
+        snapshots, _ = run_rolling_simulation(faults, gen_windows(days), gen_vessels(count=count), days)
+        x = [s.day + 1 for s in snapshots]
+        axes[0].plot(x, [s.backlog_after for s in snapshots], "o-", color=color, label=label)
+        axes[1].plot(x, [s.cumulative_cost / 1e6 for s in snapshots], "o-", color=color, label=label)
+    for ax, title in zip(axes, ("Backlog (usterki w kolejce)", "Koszt statków narastająco [mln PLN]")):
+        ax.set_title(title, fontsize=10, color="#0F2A3D")
+        ax.set_xlabel("Dzień symulacji")
+        ax.grid(alpha=0.2)
+        ax.legend(fontsize=8)
+        ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    return _png(fig)
+
+
+def fig_gantt():
+    schedule, _ = plan_repairs(gen_faults(DEFAULT_FAULTS), gen_windows(14), gen_vessels())
+    rows = sorted((r for r in schedule if r["start"] is not None), key=lambda r: (r["start"], r["vessel_id"]))[:9]
+    colors_by_vessel = {"V01": "#0D9488", "V02": "#007BFF", "V03": "#B45309"}
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    for i, r in enumerate(rows):
+        ax.barh(i, r["end"] - r["start"], left=r["start"], color=colors_by_vessel[r["vessel_id"]])
+        ax.text((r["start"] + r["end"]) / 2, i, r["vessel_name"], ha="center", va="center", fontsize=6,
+                color="white", fontweight="bold")
+    ax.set_yticks(range(len(rows)), [r["fault_id"] for r in rows])
+    ax.invert_yaxis()
+    ax.set_xlim(left=0)
+    ax.set_xlabel("Godzina od startu")
+    ax.set_title("Pierwsze naprawy z domyślnego harmonogramu", fontsize=10, color="#0F2A3D")
+    ax.grid(axis="x", alpha=0.25)
+    ax.spines[["top", "right"]].set_visible(False)
     return _png(fig)
 
 
@@ -256,7 +381,7 @@ def story_intro():
          P("Podręcznik ucznia", _style("t2", fontName="DB", fontSize=17, leading=22, textColor=TEAL, alignment=TA_CENTER)),
          P("Jak opowiadać o projekcie, co oznaczają wszystkie pojęcia i opcje w aplikacji<br/>"
            "oraz pełna instrukcja obsługi — krok po kroku", _style("t3", fontSize=11.5, leading=16, textColor=GRAY, alignment=TA_CENTER))]
-    s += picture(str(IMG / "mapa.png"), "", 0.68)
+    s += picture(fig_map(), "", 0.68)
     s += box("Symulator planowania serwisowania morskich farm wiatrowych offshore — okna pogodowe, priorytety "
              "usterek, czas tranzytu statków, koszty operacji i utracona energia, z porównaniem do rozwiązania "
              "optymalnego, symulacją wielodniową i trybem Mentor. Kontekst: polska energetyka wiatrowa na Bałtyku "
@@ -418,8 +543,8 @@ def story_part2(data):
         ["Położenie", "współrzędne turbiny"]], [0.25, 0.75])
     s.append(P("<b>Okno pogodowe</b> — przedział czasu, w którym morze jest na tyle spokojne, że statek może "
                "bezpiecznie dopłynąć i pracować. Poza oknem operacji się nie planuje."))
-    s += picture(str(IMG / "okna.png"), "Rys. 1 — Okna pogodowe na osi czasu: zielone pola to okresy, w których "
-                 "operacja jest dozwolona.", 0.9)
+    s += picture(fig_windows(), "Rys. 1 — Pierwsze 4 dni pogody losowej: operacje są dozwolone tylko w zielonych "
+                 "oknach.", 0.9)
     s.append(P("Okno spełnia warunki, gdy jednocześnie wysokość fali Hs ≤ próg Hs oraz prędkość wiatru ≤ próg "
                "wiatru. Przy pogodzie rzeczywistej okna powstają z danych godzinowych, więc progi zmieniają ich "
                "długość i liczbę. Na wykresie „Pogoda i okna pogodowe” widać te okna i linie progów; dane pochodzą "
@@ -431,7 +556,7 @@ def story_part2(data):
                "prędkość statku. <b>Pełna operacja</b> to tranzyt tam + naprawa + tranzyt z powrotem i musi "
                "zmieścić się w jednym oknie pogodowym. Po powrocie statek może zacząć następną, jeśli okno jeszcze "
                "trwa."))
-    s += picture(str(IMG / "operacja.png"), "Rys. 2 — Struktura czasowa jednej operacji serwisowej.", 0.9)
+    s += picture(fig_operation(), "Rys. 2 — Struktura czasowa pierwszej operacji z domyślnego planu.", 0.9)
     s.append(P("<b>Koszt</b> = liczba dni, w których statek pracował × jego stawka dobowa. Dwie naprawy jednego "
                "dnia to jedna dniówka, dlatego opłaca się je łączyć."))
     s.append(P("<b>Krzywa mocy</b> — turbina rusza przy ok. 3 m/s wiatru na piaście, pełną moc daje od 11,5 m/s, a "
@@ -444,8 +569,8 @@ def story_part2(data):
                "rachunek: statki plus niesprzedany prąd."))
     s.append(P("<b>Backlog</b> — usterki jeszcze nienaprawione. W symulacji wielodniowej rośnie, gdy przybywa "
                "więcej usterek, niż flota obsłuży."))
-    s += picture(str(IMG / "backlog.png"), "Rys. 3 — Backlog i koszt skumulowany w symulacji wielodniowej (dane "
-                 "poglądowe): przy zbyt małej flocie backlog rośnie bez końca.", 0.95)
+    s += picture(fig_backlog(), f"Rys. 3 — Symulacja wielodniowa ({DEFAULT_FAULTS} usterek w 14 dni, pogoda "
+                 "losowa): przy zbyt małej flocie zaległości rosną.", 0.95)
     s.append(P("<b>KPI</b> (Key Performance Indicators) — kluczowe wskaźniki wyniku widoczne nad mapą."))
 
     s += chapter("9. Heurystyka zachłanna a rozwiązanie optymalne")
@@ -456,7 +581,7 @@ def story_part2(data):
                "0/1 („ta operacja: tak czy nie”) i szuka najlepszego zestawu. Aplikacja używa biblioteki PuLP z "
                "darmowym solverem CBC."))
     s += picture(fig_comparison(data), f"Rys. 4 — Domyślny scenariusz ({DEFAULT_FAULTS} usterek, pogoda losowa, "
-                 f"{PRICE} PLN/MWh). Solver wydaje więcej na statki, ale naprawia więcej i traci mniej energii.")
+                 f"{PRICE} PLN/MWh). {comparison_caption(data)}")
     s += table(["Cecha", "Heurystyka", "Solver (MIP)"], [
         ["Szybkość", "ułamek sekundy", f"od kilku do kilkunastu sekund (limit obliczeń {SOLVER_TIME_LIMIT_S:g} s plus budowa modelu)"],
         ["Jakość", "dobra, ale nie zawsze najlepsza", "optimum w modelu lub najlepsze znalezione"],
@@ -523,8 +648,7 @@ def story_part3():
                  "„▶ Start animacji” wysyła statek w rejs tam i z powrotem, „■ Stop animacji” go zatrzymuje.")
     s.append(CondPageBreak(90 * mm))
     s += section("12.3 Wykres Gantta i tabela")
-    s += picture(str(IMG / "gantt.png"), "Rys. 5 — Przykładowy wykres Gantta: oś X to czas [h], oś Y to usterka, "
-                 "kolor to statek.", 0.8)
+    s += picture(fig_gantt(), "Rys. 5 — Wykres Gantta: oś X to czas [h], oś Y to usterka, kolor to statek.", 0.8)
     s.append(P("Najedź na belkę, żeby zobaczyć szczegóły. W tabeli pod wykresem usterki bez przydziału mają puste "
                "pola i notatkę „niezaplanowane (brak okna/zasobu)”."))
     s += section("12.4 Porównanie z rozwiązaniem optymalnym")
@@ -671,6 +795,7 @@ def build(out: Path = OUT) -> Path:
     doc = SimpleDocTemplate(
         str(out), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=20 * mm,
         title="Offshore Mentor — Podręcznik ucznia", author="Offshore Mentor", lang="pl-PL",
+        keywords=f"odcisk-{fingerprint(ROOT)}",
     )
     story = story_intro() + story_part1() + story_part2(comparison_data()) + story_part3() + story_part4()
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
