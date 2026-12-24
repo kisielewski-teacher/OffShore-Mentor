@@ -22,6 +22,7 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 - Poprawka: nieudany start `.exe` pokazuje jeden komunikat, zamiast uruchamiać w kółko kolejne kopie programu.
 - Poprawka: aplikacja działa z folderu, w którym nie wolno pisać (np. `Program Files`): logi trafiają wtedy do `%LOCALAPPDATA%\OffShoreMentor\logs`, a ikony mapy są gotowe w paczce.
 - Podręcznik ucznia: wszystkie rysunki powstają z danych programu; podpis porównania z solverem zgadza się ze słupkami.
+- Pogoda losowa: podniesienie progu fali lub wiatru dokłada okna pogodowe, więc eksperymenty w Mentorze coś zmieniają; wyniki przy progach domyślnych są takie same jak dotąd.
 
 ## [1.1.0] — 2026-12-24
 

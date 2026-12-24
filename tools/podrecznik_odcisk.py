@@ -11,7 +11,7 @@ from pathlib import Path
 # pliki, z których biorą się treść, liczby i rysunki
 SOURCES = ("tools/podrecznik.py", "planner/mentor.py", "planner/plan.py",
            "planner/simulate.py", "planner/optimizer.py")
-_WIDGETS = {"button", "slider", "selectbox", "tabs", "checkbox", "toggle", "radio", "number_input",
+_WIDGETS = {"button", "slider", "select_slider", "selectbox", "tabs", "checkbox", "toggle", "radio", "number_input",
             "text_input", "form_submit_button", "metric", "header", "subheader", "expander"}
 
 

@@ -43,3 +43,8 @@ def test_comparison_caption_follows_the_bars():
     assert "tyle samo, naprawia o 2" in same_cost and "więcej na statki" not in same_cost
     assert "więcej na statki" in comparison_caption([(12, 1.0, 33.0), (10, 1.3, 30.0)])
     assert "o 5 usterek więcej" in comparison_caption([(12, 1.0, 33.0), (7, 1.3, 30.0)])
+
+
+def test_threshold_sliders_are_part_of_the_fingerprint():
+    labels = ui_labels((ROOT / "streamlit_app.py").read_text(encoding="utf-8"))
+    assert {"Próg Hs [m]", "Próg wiatru [m/s]"} <= set(labels)

@@ -606,3 +606,32 @@ def test_month_long_plans_keep_weekly_rest(seed):
     faults = gen_faults(n=80, seed=seed, arrival_horizon_h=720)
     sched, _ = plan_repairs(faults, gen_windows(30, seed=seed), vessels)
     assert_crew_rest(sched, vessels)
+
+
+# ---------- pogoda losowa: progi muszą mieć znaczenie także po podniesieniu ----------
+
+
+def _open_hours(windows):
+    return {h for w in windows for h in range(w.start, w.end)}
+
+
+@pytest.mark.parametrize("raised", [{"hs_thr": 2.0}, {"wind_thr": 18.0}])
+@pytest.mark.parametrize("seed", [1, 7, 42])
+def test_raising_a_threshold_adds_weather_window_hours(seed, raised):
+    default = _open_hours(gen_windows(14, seed=seed))
+    looser = _open_hours(gen_windows(14, seed=seed, **raised))
+    assert default < looser
+
+
+@pytest.mark.parametrize("seed", [1, 7, 42])
+def test_windows_never_overlap_touch_or_break_the_thresholds(seed):
+    for hs, wind in ((1.0, 8.0), (1.5, 15.0), (2.0, 18.0), (3.0, 20.0)):
+        windows = gen_windows(14, seed=seed, hs_thr=hs, wind_thr=wind)
+        assert all(w.hs_m <= hs and w.wind_ms <= wind and w.start < w.end <= 14 * 24 for w in windows)
+        # sąsiednie dobre godziny to jedno okno, inaczej operacja nie mogłaby przez nie przejść
+        assert all(a.end < b.start for a, b in zip(windows, windows[1:]))
+
+
+def test_default_thresholds_give_the_same_windows_as_before():
+    assert [(w.start, w.end) for w in gen_windows(14)][:6] == [
+        (26, 41), (54, 70), (104, 146), (152, 165), (171, 214), (237, 271)]

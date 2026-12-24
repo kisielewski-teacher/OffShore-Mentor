@@ -548,8 +548,8 @@ def story_part2(data):
     s.append(P("Okno spełnia warunki, gdy jednocześnie wysokość fali Hs ≤ próg Hs oraz prędkość wiatru ≤ próg "
                "wiatru. Przy pogodzie rzeczywistej okna powstają z danych godzinowych, więc progi zmieniają ich "
                "długość i liczbę. Na wykresie „Pogoda i okna pogodowe” widać te okna i linie progów; dane pochodzą "
-               "z modelu w siatce ok. 5 km, nie z boi. Przy pogodzie losowej wszystkie okna mają Hs do 1,4 m i wiatr do 14 m/s, więc "
-               "podniesienie progów ponad domyślne nic nie zmienia."))
+               "z modelu w siatce ok. 5 km, nie z boi. Przy pogodzie losowej podniesienie progów ponad domyślne "
+               "dokłada do okien część gorszych godzin."))
 
     s += chapter("8. Operacja, koszt, utracona energia")
     s.append(P("<b>Tranzyt</b> — czas płynięcia z portu do turbiny: odległość (wzór haversine) dzielona przez "
@@ -686,8 +686,8 @@ def story_part3():
     s += section("14.2 Najpierw zgadnij, potem sprawdź")
     s.append(P("Wybierz zmianę (wyższy lub niższy próg Hs, wyższy próg wiatru, dodatkowy statek), zgadnij, czy "
                "liczba napraw wzrośnie, i sprawdź. Program naprawdę przelicza plan i pokazuje różnicę w naprawach, "
-               "koszcie i energii. Pamiętaj: przy pogodzie losowej wyższe progi nic nie zmieniają — do tych "
-               "eksperymentów wybierz miesiąc z pogodą rzeczywistą."))
+               "koszcie i energii. Wyższe progi to więcej okien, ale też "
+               "praca na większej fali i przy silniejszym wietrze."))
     s += section("14.3 Zapytaj mentora AI")
     s.append(P("Jeśli mentor AI jest zainstalowany, możesz zadać pytanie o swoją symulację. Odpowiada krótkim "
                "wyjaśnieniem i pytaniem naprowadzającym. Lokalny model może odpowiadać 1–2 minuty i może się mylić — "

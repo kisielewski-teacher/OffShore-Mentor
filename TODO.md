@@ -42,7 +42,6 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 - [ ] `.exe` działa bez okna, więc po zamknięciu przeglądarki zostaje w tle i da się go zamknąć tylko w Menedżerze zadań. Dodać ikonę w zasobniku, przycisk „Zakończ” albo zostawić konsolę.
 - [ ] Sprawdzić `.exe` na czystym komputerze bez Pythona (dotąd zbudowany i przeklikany tylko na komputerze autora, 2026-12-24); w wydaniu dla klientów wyłączyć też dymek Streamlit „Help agents write better apps”, jeśli się tam pojawia.
 - [ ] Rozesłać uczniom nowe wydanie podręcznika (`PODRECZNIK_UCZNIA.pdf`). Po zmianie programu test `tests/test_podrecznik.py` wskaże, że trzeba sprawdzić tekst i uruchomić `python tools/podrecznik.py`.
-- [ ] Pogoda losowa ma wszystkie okna z Hs ≤ 1,4 m i wiatrem ≤ 14 m/s, więc eksperymenty Mentora z wyższymi progami nic przy niej nie zmieniają i uczeń może uznać progi za bez znaczenia. Rozszerzyć zakres w `gen_windows` (okna odrzucane przez próg) albo pokazać w Mentorze wyjaśnienie.
 
 ## Pomysły
 

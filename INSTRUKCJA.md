@@ -172,7 +172,7 @@ Po zmianie liczby usterek, progów lub pogody kliknij **Start symulacji** jeszcz
 
 #### Pogoda losowa i rzeczywista
 
-- **Losowa (syntetyczna)** – okna pogodowe są generowane; wszystkie mają Hs do 1,4 m i wiatr do 14 m/s, więc podnoszenie progów ponad domyślne nic nie zmienia.
+- **Losowa (syntetyczna)** – okna pogodowe są generowane. Przy progach domyślnych oknami są okresy spokojne; podniesienie progu Hs lub wiatru dokłada część gorszych godzin.
 - **Rzeczywista: miesiąc rok** – godzinowe dane Hs i wiatru z Bałtyku z lat 2023–2025 ([Open-Meteo](https://open-meteo.com/), reanaliza ERA5, CC BY 4.0). Okno powstaje, gdy fala i wiatr na 10 m są jednocześnie poniżej progów. Do liczenia produkcji energii służy wiatr na 100 m. To wartości z modelu w siatce ok. 5 km, nie pomiar z boi.
 
 ### Zakładki

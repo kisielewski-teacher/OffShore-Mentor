@@ -436,8 +436,50 @@ def gen_faults(
     return faults
 
 
-def gen_windows(horizon_days: int = 14, seed: int = 42) -> List[Window]:
-    """Generuje okna pogodowe na zadany horyzont (domyślnie 14 dni)."""
+def gen_windows(
+    horizon_days: int = 14, seed: int = 42, hs_thr: float = 1.5, wind_thr: float = 15.0
+) -> List[Window]:
+    """Okna pogodowe losowej pogody przy podanych progach.
+
+    Okresy spokojne (Hs ≤ 1,4 m, wiatr ≤ 14 m/s) są oknami już przy progach
+    domyślnych. Okresy gorsze mają falę albo wiatr ponad domyślne progi i stają
+    się oknami dopiero po ich podniesieniu. Sąsiednie okresy w progach to jedno okno.
+    """
+    calm = _calm_periods(horizon_days, seed)
+    horizon_h = horizon_days * 24
+    wind = synthetic_wind(calm, horizon_h, seed=seed)  # ten sam, z którego liczona jest energia
+    sea = random.Random(f"fala-{seed}")
+
+    periods, previous_end, swell = [], 0, 0
+    for w in calm + [Window("", horizon_h, horizon_h, 0.0, 0.0)]:
+        if w.start > previous_end:
+            gap_wind = wind[previous_end]
+            if gap_wind > 15.0:
+                hs = sea.uniform(0.8, 2.6)
+            else:
+                # przy słabym wietrze decyduje fala; co drugi taki okres jest tylko trochę
+                # za wysoki, żeby podniesienie progu o 0,5 m zawsze coś dawało
+                low, high = (1.6, 2.0) if swell % 2 == 0 else (2.0, 2.6)
+                hs, swell = sea.uniform(low, high), swell + 1
+            periods.append(Window("", previous_end, w.start, round(hs, 2), gap_wind))
+        if w.start < horizon_h:
+            periods.append(w)
+        previous_end = w.end
+
+    merged: List[Window] = []
+    for w in periods:
+        if not feasible(w, hs_thr, wind_thr):
+            continue
+        if merged and merged[-1].end == w.start:
+            last = merged[-1]
+            merged[-1] = Window("", last.start, w.end, max(last.hs_m, w.hs_m), max(last.wind_ms, w.wind_ms))
+        else:
+            merged.append(w)
+    return [Window(f"W{i:03d}", w.start, w.end, w.hs_m, w.wind_ms) for i, w in enumerate(merged, 1)]
+
+
+def _calm_periods(horizon_days: int, seed: int) -> List[Window]:
+    """Spokojne okresy: na przemian ze złą pogodą, w granicach progów domyślnych."""
     rng = random.Random(seed)
     windows = []
     h = 0

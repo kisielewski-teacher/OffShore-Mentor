@@ -328,15 +328,16 @@ def make_windows(horizon_days: int, seed: int = 42, choice=None, hs=None, wind=N
     if choice.startswith("Rzeczywista: "):
         start_h = _scenarios[choice.removeprefix("Rzeczywista: ")]
         return windows_from_weather(_weather_df, start_h, horizon_days, hs, wind)
-    return gen_windows(horizon_days=horizon_days, seed=seed)
+    return gen_windows(horizon_days=horizon_days, seed=seed, hs_thr=hs, wind_thr=wind)
 
 
-def make_wind(horizon_days: int, windows, seed: int = 42):
+def make_wind(horizon_days: int, seed: int = 42):
     """Godzinowy wiatr 10 m do liczenia produkcji, zgodny z wybraną pogodą."""
     if weather_choice.startswith("Rzeczywista: "):
         start_h = _scenarios[weather_choice.removeprefix("Rzeczywista: ")]
         return wind_from_weather(_weather_df, start_h, horizon_days)
-    return synthetic_wind(windows, horizon_days * 24, seed=seed)
+    # wiatr nie zależy od progów, więc liczony jest z okien przy progach domyślnych
+    return synthetic_wind(gen_windows(horizon_days, seed), horizon_days * 24, seed=seed)
 
 
 st.markdown("---")
@@ -364,7 +365,7 @@ with tab1:
         st.session_state.sim_params = {
             "hs_thr": hs_thr, "wind_thr": wind_thr,
             "weather": weather_choice,
-            "wind_series": make_wind(14, windows),
+            "wind_series": make_wind(14),
         }
         st.session_state.optimal_data = None
         st.session_state.mentor_result = None
@@ -851,7 +852,7 @@ with tab2:
         st.session_state.rolling_data = (snapshots, df_committed)
         st.session_state.rolling_mwh = total_lost_energy_mwh(
             f2, df_committed.to_dict("records"), roll_horizon_days * 24,
-            make_wind(roll_horizon_days, w2),
+            make_wind(roll_horizon_days),
         )
         logger.info(
             "Rolling simulation run: horizon_days=%s total_faults=%s fleet_size=%s",
@@ -981,7 +982,7 @@ with tab3:
                         [{"Usterka": fid, "Przyczyna": names.get(c, c), "Wyjaśnienie": t}
                          for fid, (c, t) in diagnoses.items()]
                     ),
-                    hide_index=True, use_container_width=True,
+                    hide_index=True, width="stretch",
                 )
 
         st.markdown("### 2. Najpierw zgadnij, potem sprawdź")
