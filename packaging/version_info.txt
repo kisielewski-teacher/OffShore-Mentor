@@ -1,7 +1,7 @@
 # UTF-8
 #
 # Zasoby wersji Windows (VSVersionInfo) osadzane w OffShoreMentor.exe przez
-# PyInstaller (--version-file / parametr `version=` w pliku .spec).
+# PyInstaller (--version-file).
 #
 # WAŻNE: przed wydaniem produktu uzupełnij CompanyName / LegalCopyright
 # rzeczywistą nazwą firmy/autora (patrz też LICENSE.txt) i synchronizuj

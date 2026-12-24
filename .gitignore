@@ -8,6 +8,8 @@ venv/
 # PyInstaller build artifacts
 build/
 dist/
+# Generowany przez PyInstaller przy kazdym budowaniu
+*.spec
 
 # Testing/tooling caches
 .ruff_cache/

@@ -20,7 +20,7 @@ param(
 )
 
 # Clean previous build artifacts
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $DistDir, $BuildDir, "${EntryScript}.spec"
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $DistDir, $BuildDir
 
 $pyinstallerArgs = @(
     "--noconfirm",
