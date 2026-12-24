@@ -2,7 +2,7 @@
 ; Save this file and compile with Inno Setup (ISCC.exe)
 [Setup]
 AppName=OffShore Mentor
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={pf}\OffShoreMentor
 DefaultGroupName=OffShore Mentor
 OutputBaseFilename=OffShoreMentor_Installer

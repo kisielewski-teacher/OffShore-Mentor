@@ -86,6 +86,20 @@ the installer. To remove that warning:
    `SignTool=mycert` in `packaging\installer.iss` (see the comment there for
    the equivalent one-off `ISCC.exe /S...` command-line form).
 
+Wydanie dla uczniów (`instaluj.bat`)
+
+`instaluj.bat` pobiera ostatnie wydanie z GitHub Releases, więc zmiany na
+`master` nie trafiają do odbiorców, dopóki nie powstanie nowe wydanie.
+
+1. Podbij numer wersji w `CHANGELOG.md`, `packaging\installer.iss` i
+   `packaging\version_info.txt` (zgodność sprawdza `tests/test_version.py`).
+2. Uruchom `uruchom.bat test`, zrób commit i push na `master`.
+3. Utwórz wydanie z instalatorem w załączniku:
+   `gh release create vX.Y.Z instaluj.bat --target master --latest --title "OffShore Mentor X.Y.Z"`.
+
+Tag musi mieć postać `vX.Y.Z`; inne instalator odrzuca. Wydanie oznaczone jako
+szkic lub wstępne (pre-release) jest pomijane.
+
 Troubleshooting
 
 - If Streamlit cannot bind to a port, use `--server.port` option or set env var `STREAMLIT_SERVER_PORT`.

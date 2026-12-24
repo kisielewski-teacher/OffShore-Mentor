@@ -18,6 +18,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-24
+
+- `instaluj.bat` pobiera ostatnie wydanie (tag `vX.Y.Z`), a nie gałąź `master`.
 - Mapa pokazuje port w Ustce i brzeg, a nie tylko turbiny; większe i grubsze ikony.
 - Film demonstracyjny `zrzuty/demo.mp4` (odtwarza go `testy/wideo.js`).
 - Nowsze pakiety (`streamlit` 1.69, `altair` 6.4, `pydeck` 0.9.4, `pillow` 13 z łatkami bezpieczeństwa); wymagany Python 3.11 lub nowszy.
