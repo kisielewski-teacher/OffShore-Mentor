@@ -25,7 +25,7 @@ Symulator planowania serwisowania farm wiatrowych offshore
 
 ### Co robi aplikacja
 
-Aplikacja ma dwa tryby, dostępne jako zakładki: **Symulacja jednorazowa** i **Symulacja wielodniowa**.
+Aplikacja ma trzy zakładki: **Symulacja jednorazowa**, **Symulacja wielodniowa** i **🎓 Mentor** (nauka na własnym wyniku, opisana w rozdziale 5).
 
 W zakładce **Symulacja jednorazowa**:
 
@@ -62,82 +62,94 @@ Polska planuje rozbudowę morskiej energetyki wiatrowej do **18+ GW do 2040 r.**
 
 ## 3. Instalacja
 
-### Krok 1 – Pobierz Python
+### Windows: jeden plik `instaluj.bat` (zalecane)
 
-Jeśli Python nie jest zainstalowany, pobierz go ze strony [python.org](https://www.python.org/downloads/).
-Podczas instalacji zaznacz opcję **"Add Python to PATH"**.
+1. Pobierz `instaluj.bat` ze strony [ostatniego wydania](https://github.com/kisielewski-teacher/OffShore-Mentor/releases/latest) (albo od nauczyciela).
+2. Uruchom go dwukrotnym kliknięciem.
 
-### Krok 2 – Utwórz wirtualne środowisko (zalecane)
+Instalator pobiera ostatnie wydanie programu do folderu `%LOCALAPPDATA%\OffShoreMentor`, tworzy na pulpicie skrót **OffShore Mentor** i uruchamia `uruchom.bat`, który w razie potrzeby instaluje Pythona 3.12 i biblioteki. Uprawnienia administratora nie są potrzebne.
+
+**Aktualizacja:** uruchom `instaluj.bat` jeszcze raz. Foldery `.venv`, `logs` i `static` zostają.
+
+### Windows: `uruchom.bat` (masz już folder z programem)
+
+`uruchom.bat` szuka 64-bitowego Pythona 3.11–3.14 (gdy go brak, instaluje 3.12), tworzy środowisko `.venv`, sprawdza pliki programu, pakiety i solver CBC, doinstalowuje braki i uruchamia aplikację.
+
+| Polecenie | Co robi |
+| --- | --- |
+| `uruchom.bat` | sprawdzenie zależności i start aplikacji |
+| `uruchom.bat bezai` | start bez przygotowywania mentora AI |
+| `uruchom.bat ai` | ponownie proponuje pobranie mentora AI (po wcześniejszej odmowie) |
+| `uruchom.bat sprawdz` | tylko kontrola zależności, bez startu |
+| `uruchom.bat test` | kontrola zależności i testy (`ruff` i `pytest`) |
+
+### Mentor AI (opcjonalny, lokalny i darmowy)
+
+Przy pierwszym starcie `uruchom.bat` proponuje przygotowanie mentora AI (skrypt `przygotuj_ai.ps1`): instaluje program [Ollama](https://ollama.com) tylko dla bieżącego użytkownika, po sprawdzeniu podpisu, i pobiera model językowy.
+
+> **Uwaga:** po 30 sekundach bez odpowiedzi pobieranie (kilka GB) rusza samo. Na limitowanym łączu naciśnij `N`.
+
+| Pamięć RAM | Model | Pobieranie (bez Ollamy, ok. 1,5 GB) |
+| --- | --- | --- |
+| od 15 GB (komputer „16 GB”) | polski Bielik 11B | ok. 6,7 GB |
+| od 12 GB | polski Bielik 4.5B | ok. 5 GB |
+| od 8 GB | `llama3.2:3b` (słabszy po polsku) | ok. 2 GB |
+| poniżej 8 GB lub za mało miejsca na dysku | mentor AI pominięty | — |
+
+Bez mentora AI reszta aplikacji działa w pełni. Można go pominąć odpowiedzią `N`, poleceniem `uruchom.bat bezai` albo zmienną środowiskową `OFFSHORE_BEZ_AI=1`.
+
+### Instalacja ręczna (Windows, Linux, macOS)
+
+Zainstaluj Pythona 3.11–3.14 (na Windows zaznacz **"Add python.exe to PATH"**), a w folderze programu:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
+python -m pip install -r requirements.txt
 ```
 
-Na Linux/macOS:
+Na Linux i macOS:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
-
-### Krok 3 – Zainstaluj zależności
-
-```powershell
-pip install -r requirements.txt
-```
-
-Zainstalowane pakiety:
 
 | Pakiet | Rola |
 | --- | --- |
 | `streamlit` | Framework interfejsu webowego |
 | `pandas` | Przetwarzanie danych tabelarycznych |
-| `altair` | Wykresy (Gantt, backlog, koszt skumulowany) |
+| `altair` | Wykresy (pogoda, Gantt, symulacja wielodniowa) |
 | `pydeck` | Mapa interaktywna (deck.gl) |
-| `pillow` | Generowanie atlasu ikon na mapie (ma fallback, jeśli brak) |
+| `pillow` | Atlas ikon na mapie |
 | `pulp` | Solver MIP (CBC) dla rozwiązania optymalnego |
-| `ruff` | Formatowanie kodu (tylko dla deweloperów) |
 
-> Do uruchamiania testów (patrz [9. Testy](#9-testy)) doinstaluj dodatkowo `requirements-dev.txt`:
->
-> ```powershell
-> pip install -r requirements-dev.txt
-> ```
+> Do testów (patrz [9. Testy](#9-testy)) doinstaluj `requirements-dev.txt`.
 
 ---
 
 ## 4. Uruchomienie
 
+Po instalacji przez `instaluj.bat` wystarczy skrót **OffShore Mentor** na pulpicie. W folderze programu można też kliknąć `uruchom.bat`. Aplikacja wybiera pierwszy wolny port od 8501 i pokazuje adres w oknie konsoli. Zamknięcie tego okna zatrzymuje program.
+
+Ręcznie (przy aktywnym środowisku `.venv`):
+
 ```powershell
 python -m streamlit run streamlit_app.py
 ```
 
-Jeśli środowisko wirtualne jest aktywne (`.venv\Scripts\activate`), działa też krótsza forma:
-
-```powershell
-streamlit run streamlit_app.py
-```
-
-> **Uwaga dla Windows:** Jeśli pojawia się błąd `'streamlit' is not recognized`, użyj zawsze `python -m streamlit run streamlit_app.py`.
-
-Po chwili przeglądarka otworzy się automatycznie pod adresem:
-
-```text
-http://localhost:8501
-```
-
-Jeśli przeglądarka nie otworzy się sama, skopiuj adres z terminala i wklej go ręcznie.
+Przeglądarka otworzy się pod adresem `http://localhost:8501`. Jeśli nie otworzy się sama, wklej adres ręcznie.
 
 ### Uruchomienie jako plik wykonywalny (Windows)
 
-Jeśli korzystasz z wersji spakowanej przez PyInstaller (`dist/OffShoreMentor/`), uruchom:
+W wersji spakowanej przez PyInstaller (`dist/OffShoreMentor/`) uruchom:
 
 ```powershell
 OffShoreMentor.exe
 ```
 
-Aplikacja uruchomi wbudowany serwer Streamlit i otworzy przeglądarkę automatycznie.
+Aplikacja uruchomi wbudowany serwer Streamlit i otworzy przeglądarkę.
 
 ---
 
@@ -145,172 +157,165 @@ Aplikacja uruchomi wbudowany serwer Streamlit i otworzy przeglądarkę automatyc
 
 ### Panel parametrów (górna sekcja)
 
-Po uruchomieniu aplikacji widoczne są suwaki i przełączniki konfiguracji symulacji.
-
-#### Lewa kolumna
-
-| Parametr | Zakres | Opis |
+| Parametr | Zakres (domyślnie) | Opis |
 | --- | --- | --- |
-| **Liczba usterek** | 10–80 | Ile turbin ma losowe awarie do zaplanowania |
-| **Próg Hs [m]** | 0,5–3,0 m | Maksymalna dopuszczalna wysokość fali znaczącej (Hs); im niższy próg, tym mniej dostępnych okien |
+| **Liczba usterek** | 10–80 (40) | Usterki w symulacji jednorazowej |
+| **Próg Hs [m]** | 0,5–3,0 (1,5) | Maksymalna wysokość fali znaczącej |
+| **Próg wiatru [m/s]** | 5–20 (15) | Maksymalna prędkość wiatru |
+| **Pogoda** | losowa lub miesiąc 2023–2025 (losowa) | Skąd biorą się okna pogodowe, patrz niżej |
+| **Tryb wysoki kontrast** | tak/nie (tak) | Wyraźniejsza mapa, np. na projektorze |
+| **Szybkość animacji [kl/s]** | 1–20 (8) | Tempo animacji statku |
+| **Cena energii [PLN/MWh]** | 200–1000 (500) | Wycena utraconej energii |
+| **Start symulacji** | przycisk | Układa plan i pokazuje wyniki |
 
-#### Środkowa kolumna
+Po zmianie liczby usterek, progów lub pogody kliknij **Start symulacji** jeszcze raz. Cena energii przelicza kwoty od razu; porównanie z solverem trzeba uruchomić ponownie. Progi, pogoda i cena obowiązują też w symulacji wielodniowej.
 
-| Parametr | Zakres | Opis |
-| --- | --- | --- |
-| **Próg wiatru [m/s]** | 5–20 m/s | Maksymalna dopuszczalna prędkość wiatru; im niższy próg, tym trudniej o okno |
+#### Pogoda losowa i rzeczywista
 
-#### Prawa kolumna
-
-| Parametr | Opis |
-| --- | --- |
-| **Tryb wysoki kontrast** | Jaśniejsze kolory i grubsze linie – przydatne przy prezentacji lub słabym oświetleniu |
-| **Szybkość animacji [kl/s]** | Ile klatek na sekundę renderuje animacja statku (1–20) |
-| **Start symulacji** | Uruchamia planowanie i generuje wszystkie wyniki |
-
-> **Wskazówka:** Zacznij od domyślnych ustawień (40 usterek, Hs ≤ 1,5 m, wiatr ≤ 15 m/s) i kliknij **Start symulacji**.
-
-Progi Hs i wiatru są współdzielone przez obie zakładki opisane niżej.
-
----
+- **Losowa (syntetyczna)** – okna pogodowe są generowane; wszystkie mają Hs do 1,4 m i wiatr do 14 m/s, więc podnoszenie progów ponad domyślne nic nie zmienia.
+- **Rzeczywista: miesiąc rok** – godzinowe dane Hs i wiatru z Bałtyku z lat 2023–2025 ([Open-Meteo](https://open-meteo.com/), reanaliza ERA5, CC BY 4.0). Okno powstaje, gdy fala i wiatr na 10 m są jednocześnie poniżej progów. Do liczenia produkcji energii służy wiatr na 100 m. To wartości z modelu w siatce ok. 5 km, nie pomiar z boi.
 
 ### Zakładki
 
-Poniżej panelu parametrów aplikacja dzieli się na dwie zakładki:
-
 | Zakładka | Zawartość |
 | --- | --- |
-| **Symulacja jednorazowa** | KPI, mapa, animacja statku, wykres Gantta, tabela harmonogramu, porównanie z rozwiązaniem optymalnym – opisane w podrozdziałach poniżej |
-| **Symulacja wielodniowa** | Symulacja rolling horizon – nowe usterki napływają dzień po dniu, plan jest przeliczany na bieżąco – opisana w [Zakładka: Symulacja wielodniowa](#zakładka-symulacja-wielodniowa) |
+| **Symulacja jednorazowa** | KPI, pogoda i okna, mapa, animacja, Gantt, tabela, porównanie z solverem |
+| **Symulacja wielodniowa** | Usterki napływają dzień po dniu, plan jest przeliczany na bieżąco |
+| **🎓 Mentor** | Analiza wyniku, eksperymenty, mentor AI, zadania, quiz i słowniczek |
 
 ---
 
 ### Zakładka: Symulacja jednorazowa – Sekcja KPI
 
-Po uruchomieniu symulacji pojawiają się trzy metryki:
+Po uruchomieniu symulacji pojawia się sześć wskaźników:
 
-| Metryka | Znaczenie |
+| Wskaźnik | Znaczenie |
 | --- | --- |
-| **Zaplanowane naprawy** | Liczba usterek, do których udało się przydzielić statek i okno pogodowe |
-| **Niezaplanowane** | Usterki, które nie mieszczą się w żadnym dostępnym oknie (np. zbyt surowe progi) |
-| **Szac. koszt [PLN]** | Łączny koszt statków: jedna stawka dobowa za każdy dzień pracy statku (jeden zespół pracuje najwyżej 12 h w 24 h i ma 11 h nieprzerwanego odpoczynku, a w tygodniu pracuje najwyżej 48 h i ma 35 h wolnego bez przerwy; statek z dwoma zespołami pracuje najwyżej 96 h w tygodniu) |
+| **Zaplanowane naprawy** | Usterki z przydzielonym statkiem i terminem |
+| **Niezaplanowane** | Usterki, których nie udało się zmieścić |
+| **Szac. koszt [PLN]** | Stawka dobowa za każdy dzień pracy statku, bez względu na liczbę napraw |
+| **Utracona energia [MWh]** | Prąd niewyprodukowany od zgłoszenia usterki do końca naprawy (moc turbiny 8–15 MW i krzywa mocy przy wietrze w danej godzinie); niezaplanowane liczone do końca 14 dni |
+| **Strata energii [PLN]** | Utracona energia × cena energii |
+| **Koszt + strata [PLN]** | Łączny rachunek: statki i niesprzedany prąd |
+
+Limity pracy załóg: jeden zespół pracuje najwyżej 12 h w każdych 24 h i ma 11 h nieprzerwanego odpoczynku, w tygodniu najwyżej 48 h i 35 h wolnego bez przerwy. Statek z dwoma zespołami może pracować całą dobę, najwyżej 96 h w tygodniu.
+
+---
+
+### Pogoda i okna pogodowe
+
+Wykres pokazuje okna, w których statek może pracować (zielone pasy). Przy pogodzie rzeczywistej widać też przebieg fali i wiatru oraz progi (czerwone linie).
 
 ---
 
 ### Mapa turbin i portu bazowego
 
-Interaktywna mapa (otwarta na Morzu Bałtyckim) pokazuje:
+Mapa pokazuje ikony turbin z usterkami, port bazowy w Ustce i brzeg Bałtyku. Czerwone kółko to wybrana turbina.
 
-- **Niebieskie punkty** – turbiny z usterkami
-- **Żółty punkt** – port bazowy (Ustka, 54.580°N, 16.860°E)
-- **Czerwony punkt** – aktualnie wybrana turbina (wyróżnienie)
-
-#### Wybór turbiny do trasy
-
-Lista rozwijana **„Wybierz turbinę do trasy port → turbina"** pozwala wskazać konkretną usterkę. Aplikacja obliczy:
-
-- Odległość port–turbina [km]
-- Czas tranzytu [h] przy prędkości pierwszego statku z floty
-- Status pogodowy: czy istnieje okno, w którym operacja jest wykonalna
+Lista **„Wybierz turbinę do trasy port → turbina”** wskazuje usterkę. Pod mapą widać odległość [km], czas tranzytu pierwszego statku z floty [h] i status pogodowy.
 
 ---
 
 ### Animacja ruchu statku
 
-Poniżej mapy statycznej widoczna jest sekcja animacji:
+1. Kliknij **▶️ Start animacji** – statek rusza z portu do wybranej turbiny i z powrotem.
+2. Kliknij **⏹️ Stop animacji**, żeby go zatrzymać wcześniej.
 
-1. Kliknij **▶️ Start animacji** – statek (zielony punkt) rusza z portu w kierunku wybranej turbiny.
-2. Kliknij **⏹️ Stop animacji** – zatrzymuje ruch.
-3. Animacja wykonuje pełny rejs tam i z powrotem, a następnie zatrzymuje się automatycznie.
-
-Szybkość animacji reguluje suwak **Szybkość animacji** w panelu parametrów.
+Tempo ustawia suwak **Szybkość animacji**.
 
 ---
 
 ### Harmonogram napraw – wykres Gantta
 
-Wykres Gantta pokazuje zaplanowane operacje w funkcji czasu:
-
-- **Oś X** – czas w godzinach od startu horyzontu planowania
+- **Oś X** – czas w godzinach od początku horyzontu
 - **Oś Y** – identyfikator usterki (F001, F002 …)
-- **Kolor belki** – przydzielony statek serwisowy
-- **Długość belki** – czas trwania operacji (tranzyt + naprawa + powrót)
+- **Kolor belki** – przydzielony statek
+- **Długość belki** – tranzyt, naprawa i powrót
 
-Najeżdżając kursorem na belkę, zobaczysz szczegółowy tooltip:
-
-| Pole | Opis |
-| --- | --- |
-| Usterka | Identyfikator usterki |
-| Turbina | Uszkodzona turbina |
-| Statek | Przydzielony statek |
-| Start [h] / Koniec [h] | Godzina startu i zakończenia |
-| Koszt [PLN] | Dniówka statku (przy pierwszej naprawie danego dnia) |
-| Odległość [km] | Odległość od portu |
-| Rejs w jedną stronę [h] | Czas tranzytu (1 kierunek) |
+Po najechaniu na belkę widać usterkę, turbinę, statek, godzinę startu i końca, koszt, priorytet, odległość i czas tranzytu.
 
 ---
 
 ### Tabela harmonogramu
 
-Pełna tabela wszystkich usterek z wynikami planowania. Usterki bez przydzielonego statku mają „—” w kolumnach „Start [h]”, „Koniec [h]” i „Statek” oraz uwagę `niezaplanowane (brak okna/zasobu)`.
+Wszystkie usterki z wynikami planowania i mocą turbiny. Koszt dnia pracy statku jest wpisany przy pierwszej naprawie tego dnia (kolejne mają 0). Usterki bez statku mają „—” w polach terminu i statku oraz uwagę `niezaplanowane (brak okna/zasobu)`.
 
 ---
 
 ### Porównanie z rozwiązaniem optymalnym
 
-Pod tabelą harmonogramu znajduje się przycisk **„Porównaj z rozwiązaniem optymalnym (PuLP)"**. Uruchamia on solver MIP (PuLP/CBC), który liczy (near-)optymalny harmonogram tego samego problemu (te same usterki, okna i statki) i pokazuje, ile heurystyka „traci” względem prawdziwego optimum.
+Przycisk **„Porównaj z rozwiązaniem optymalnym (PuLP)”** uruchamia solver MIP (PuLP/CBC) na tych samych usterkach, oknach i statkach.
 
-- Przycisk jest **wyłączony**, gdy liczba usterek przekracza limit solvera (40) – ILP na dużej liczbie usterek mógłby zawiesić UI na dłuższy czas. Zmniejsz **Liczbę usterek** i uruchom symulację ponownie, aby porównanie było dostępne.
-- Solver ma limit czasu obliczeń (8 s); jeśli go nie zmieści, zwraca najlepsze dotąd znalezione rozwiązanie (nie zawsze dowiedzione optimum).
-- Przy dużym modelu solver nie liczy wszystkiego naraz: zaczyna od planu heurystyki i poprawia go częściami (jeden statek, dwa statki, potem jeden tydzień). Wtedy nie dowodzi optimum.
+- Przycisk jest **wyłączony**, gdy usterek jest więcej niż 40.
+- Solver ma limit 8 s obliczeń (z budową modelu trwa to dłużej); gdy go nie zmieści, oddaje najlepsze znalezione rozwiązanie.
+- Przy dużym modelu zaczyna od planu heurystyki i poprawia go częściami (jeden statek, dwa statki, potem jeden tydzień). Wtedy nie dowodzi optimum.
+- Najpierw maksymalizuje liczbę pilnych napraw, dopiero potem minimalizuje koszt statków razem ze stratą energii. Operacje zaczyna co 2 godziny (lub tam, gdzie heurystyka), więc „optimum” dotyczy tej siatki.
 
-Po obliczeniu wyniku pojawiają się metryki:
+Wyniki solvera (ze zmianą względem heurystyki):
 
-| Metryka | Znaczenie |
+| Wskaźnik | Znaczenie |
 | --- | --- |
-| **Koszt (heurystyka)** | Koszt z algorytmu zachłannego (ten sam co w sekcji KPI) |
-| **Koszt (optymalny)** | Koszt z rozwiązania solvera; delta pokazuje różnicę względem heurystyki |
-| **Niezaplanowane (optymalny)** | Liczba usterek bez przydziału w rozwiązaniu solvera; delta względem heurystyki |
+| **Koszt (heurystyka)** i **Koszt (optymalny)** | Koszt statków w obu planach |
+| **Niezaplanowane (optymalny)** | Usterki bez przydziału |
+| **Utracona energia (optymalny)** | MWh niewyprodukowane |
+| **Strata energii (optymalny)** | Utracona energia × cena |
+| **Koszt + strata (optymalny)** | Łączny rachunek |
 
-Znaczek pod metrykami pokazuje status solvera:
+Wyższy koszt statków przy mniejszej sumie to normalne: więcej napraw kosztuje, ale ratuje prąd.
 
 | Status | Znaczenie |
 | --- | --- |
-| ✅ optimum dowiedzione | Solver znalazł i udowodnił optimum przed upływem limitu czasu |
-| ⏱️ najlepsze znalezione (limit czasu) | Solver nie zdążył dowieść optimum – zwrócił najlepsze znalezione rozwiązanie |
-| ⛔ brak rozwiązania | Problem jest niewykonalny dla podanych ograniczeń |
-| ⛔ brak wykonalnych kombinacji | Żadna trójka (usterka, okno, statek) nie spełnia progów pogodowych/harmonogramu |
+| ✅ optimum dowiedzione | Najlepsze rozwiązanie w przyjętym modelu |
+| ⏱️ najlepsze znalezione (limit czasu) | Solver nie zdążył dowieść optimum |
+| ⛔ brak rozwiązania | Problem niewykonalny dla podanych ograniczeń |
+| ⛔ brak wykonalnych kombinacji | Żadna operacja nie mieści się w oknach |
 
-Obok statusu wyświetlany jest czas obliczeń solvera i liczba rozważonych kandydatów.
+Obok statusu widać czas obliczeń i liczbę rozważonych kandydatów.
 
 ---
 
 ### Zakładka: Symulacja wielodniowa
 
-Druga zakładka symuluje harmonogram dzień po dniu (rolling horizon): usterki napływają w czasie na cały horyzont, a plan jest przeliczany codziennie na podstawie nierozwiązanego backlogu. Pokazuje, czy flota „nadąża” z naprawami, czy backlog rośnie bez końca.
+Usterki napływają w czasie na cały horyzont, a plan jest przeliczany codziennie dla nierozwiązanego backlogu. Widać, czy flota „nadąża”, czy backlog rośnie bez końca.
 
 #### Parametry symulacji wielodniowej
 
-| Parametr | Zakres | Opis |
+| Parametr | Zakres (domyślnie) | Opis |
 | --- | --- | --- |
-| **Liczba dni symulacji** | 7–30 | Długość symulowanego horyzontu |
-| **Liczba usterek (cały horyzont)** | 20–300 | Łączna liczba usterek napływających w trakcie całej symulacji |
-| **Liczba statków w flocie** | 1–6 | Rozmiar floty CTV użytej w symulacji (rozszerza domyślną flotę 3 statków) |
+| **Liczba dni symulacji** | 7–30 (14) | Długość horyzontu |
+| **Liczba usterek (cały horyzont)** | 20–300 (100) | Ile usterek napłynie |
+| **Liczba statków w flocie** | 1–6 (3) | Rozmiar floty CTV |
 
-Progi Hs, wiatru i tryb dnia pracy z górnego panelu parametrów obowiązują także tutaj. Przycisk **„Uruchom symulację wielodniową”** startuje symulację; pasek postępu pokazuje aktualnie przetwarzany dzień.
+Przycisk **„Uruchom symulację wielodniową”** startuje obliczenia; pasek postępu pokazuje dzień.
 
 #### Wyniki
 
 | Element | Opis |
 | --- | --- |
-| **KPI** | Rozwiązane naprawy (suma), backlog na koniec horyzontu, łączny koszt [PLN] |
-| **Wykres: Backlog w czasie** | Liczba usterek czekających w kolejce na koniec każdego dnia |
-| **Wykres: Nowe vs. rozwiązane usterki per dzień** | Porównanie napływu i tempa realizacji napraw dzień po dniu |
-| **Wykres: Koszt skumulowany** | Narastający koszt operacji w czasie |
-| **Harmonogram zrealizowanych napraw (Gantt)** | Wykres Gantta analogiczny do zakładki jednorazowej, ale tylko dla napraw faktycznie zrealizowanych w symulacji |
-| **Dziennik symulacji** | Tabela dzień po dniu: nowe usterki, rozwiązane, backlog, koszt dnia, koszt skumulowany |
+| **KPI** | Rozwiązane naprawy, backlog na koniec, łączny koszt, utracona energia i jej wartość |
+| **Backlog w czasie** | Usterki w kolejce na koniec każdego dnia |
+| **Nowe vs. rozwiązane usterki per dzień** | Napływ i tempo napraw |
+| **Koszt skumulowany** | Narastający koszt |
+| **Harmonogram zrealizowanych napraw (Gantt)** | Tylko naprawy faktycznie zrealizowane |
+| **Dziennik symulacji** | Dzień po dniu: nowe, rozwiązane, backlog, koszt |
 
-> **Uwaga:** Symulacja wielodniowa używa wyłącznie heurystyki zachłannej (nie solvera MIP) – przeliczanie rozwiązania optymalnego co symulowany dzień byłoby zbyt wolne dla płynnego demo.
+> Symulacja wielodniowa używa tylko heurystyki – liczenie solverem każdego dnia trwałoby zbyt długo.
+
+---
+
+### Zakładka: Mentor
+
+Części 1–3 analizują ostatni wynik, więc wymagają wcześniejszego **Start symulacji**. Zadania i quiz działają od razu.
+
+1. **Dlaczego niektóre naprawy się nie udały?** – przyczyny (np. brak okna pogodowego, okna za krótkie, statki zajęte, operacja za długa dla załogi), wskazówka i wyjaśnienie dla każdej usterki.
+2. **Najpierw zgadnij, potem sprawdź** – wybierz zmianę (próg Hs o 0,5 m w górę lub w dół, próg wiatru o 3 m/s w górę albo dodatkowy statek), zgadnij wynik i kliknij **„Sprawdź moją odpowiedź”**. Eksperymenty z łagodniejszymi progami rób na pogodzie rzeczywistej.
+3. **Zapytaj mentora AI** – pytanie o własną symulację; mentor odpowiada wyjaśnieniem i pytaniem naprowadzającym. Lokalny model może odpowiadać 1–2 minuty i może się mylić. Gdy poda liczbę, której nie ma w symulacji, program dopisuje ostrzeżenie.
+4. **Zadania z celem: wybierz flotę** – trzy zadania w stałym scenariuszu (40 usterek, 14 dni, Hs ≤ 1,5 m, wiatr ≤ 15 m/s). Wybierasz po 0–2 statki każdego typu i sprawdzasz, czy spełniasz cel.
+5. **Quiz: heurystyka i solver** – 5 pytań z wyjaśnieniami.
+
+Na dole zakładki jest **Słowniczek**.
+
+> **Prywatność:** lokalna Ollama nie wysyła nic poza komputer. Jeśli ktoś skonfigurował usługę zewnętrzną (zmienna `HF_TOKEN` dla Hugging Face albo `ANTHROPIC_API_KEY` z pakietem z `requirements-ai.txt`), trafiają do niej pytanie i liczby z symulacji. Nie wpisuj danych osobowych.
 
 ---
 
