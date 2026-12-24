@@ -329,51 +329,65 @@ Zdarzenie serwisowe na turbinie. Parametry:
 | --- | --- |
 | Usterka | Unikalny identyfikator (np. F001) |
 | Turbina | Identyfikator turbiny (np. T001) |
-| Godzina zgłoszenia | Od startu horyzontu [h] |
-| Czas naprawy | Szacowany czas pracy na miejscu [h] |
-| Priorytet | 1 (najwyższy) – 3 (najniższy) |
+| Godzina zgłoszenia | Od początku horyzontu [h] |
+| Czas naprawy | Czas pracy na miejscu: 4, 6, 8, 12 lub 16 h |
+| Priorytet | 1 (najpilniejszy) – 3 (najmniej pilny) |
+| Moc turbiny | 8, 10, 12 lub 15 MW |
 | Położenie | Współrzędne geograficzne turbiny |
 
 ### Okno pogodowe (Weather Window)
 
-Przedział czasu, w którym warunki morskie są bezpieczne dla operacji serwisowych.
+Przedział czasu, w którym warunki morskie pozwalają pracować.
 
 | Pole | Opis |
 | --- | --- |
 | Okno pogodowe | Identyfikator okna (np. W001) |
-| Początek i koniec | Godziny od startu horyzontu [h] |
+| Początek i koniec | Godziny od początku horyzontu [h] |
 | Hs | Wysokość fali znaczącej [m] |
-| Wiatr | Prędkość wiatru [m/s] |
+| Wiatr | Prędkość wiatru na 10 m [m/s] |
 
-Okno jest **sprzyjające**, gdy `hs_m ≤ Próg Hs` i `wind_ms ≤ Próg wiatru`.
+Okno jest **sprzyjające**, gdy fala nie przekracza progu Hs i wiatr nie przekracza progu wiatru.
 
 ### Statek serwisowy (CTV – Crew Transfer Vessel)
 
-Domyślna flota zawiera 3 statki o różnych parametrach:
-
-| Statek | Prędkość | Zesp. | Koszt dobowy |
+| Statek | Prędkość | Zespoły | Stawka dobowa |
 | --- | --- | --- | --- |
 | Baltic Hawk | 12 kn | 2 | 45 000 PLN |
 | North Star | 10 kn | 1 | 32 000 PLN |
 | Sea Falcon | 14 kn | 2 | 58 000 PLN |
 
-W zakładce **Symulacja wielodniowa** flotę można powiększyć do 6 statków – dodatkowe jednostki (np. „Baltic Hawk II") powielają parametry powyższych trzech wzorców.
+W symulacji wielodniowej flotę można powiększyć do 6 statków; dodatkowe jednostki (np. „Baltic Hawk II”) mają parametry tych trzech wzorców.
 
-### Tranzyt
+### Limity pracy załóg
 
-Czas przejazdu portu do turbiny obliczany wzorem haversine (odległość sferyczna) podzielony przez prędkość statku. Pełna operacja = tranzyt + naprawa + powrót.
+| Reguła | Jeden zespół | Dwa zespoły |
+| --- | --- | --- |
+| Praca w każdych 24 h | najwyżej 12 h | całą dobę |
+| Nieprzerwany odpoczynek | co najmniej 11 h | nie jest sprawdzany |
+| Praca w tygodniu | najwyżej 48 h | najwyżej 96 h łącznie |
+| Wolne bez przerwy w tygodniu | co najmniej 35 h | nie jest sprawdzane |
+
+Tydzień to kolejne 168 h liczone od początku planu.
+
+### Tranzyt i operacja
+
+Tranzyt to odległość port–turbina (wzór haversine) podzielona przez prędkość statku, zaokrąglona w górę do pełnych godzin. Operacja = dojazd + naprawa + powrót i musi się zmieścić w jednym oknie.
+
+### Koszt statków
+
+Jedna stawka dobowa za każdy dzień, w którym statek pracuje, niezależnie od liczby godzin i napraw tego dnia.
+
+### Utracona energia
+
+Prąd, który turbina wyprodukowałaby od zgłoszenia usterki do końca naprawy. Liczony godzina po godzinie: moc turbiny × krzywa mocy przy wietrze w tej godzinie. Turbina rusza przy 3 m/s na piaście, pełną moc daje od 11,5 m/s, a powyżej 25 m/s się wyłącza. Dla usterki niezaplanowanej liczy się do końca horyzontu. **Strata energii [PLN]** to ta energia razy cena z suwaka.
 
 ### Wysokość fali znaczącej (Hs)
 
-Statystyczna miara stanu morza: średnia z jednej trzeciej najwyższych fal. Standardowy próg dla operacji CTV to **Hs ≤ 1,5 m**.
+Średnia z jednej trzeciej najwyższych fal. Domyślny próg dla CTV w programie to 1,5 m.
 
 ### Backlog
 
-Zbiór usterek jeszcze nieprzydzielonych do żadnego statku/okna. W symulacji jednorazowej to po prostu usterki z pustym `start` w tabeli harmonogramu. W symulacji wielodniowej backlog kumuluje się i jest przeliczany na nowo każdego dnia – jego wielkość na koniec horyzontu pokazuje, czy flota nadąża z naprawami.
-
-### Rozwiązanie optymalne (solver MIP)
-
-Alternatywa dla heurystyki zachłannej: ten sam problem (usterki, okna, statki) zamodelowany jako zadanie programowania całkowitoliczbowego (MIP) i rozwiązany solverem PuLP/CBC. W przeciwieństwie do heurystyki, która przydziela pierwsze pasujące okno/statek, solver przeszukuje wszystkie wykonalne kombinacje i minimalizuje łączny koszt oraz ważoną priorytetem liczbę niezaplanowanych usterek jednocześnie.
+Usterki jeszcze nienaprawione. W symulacji wielodniowej przechodzą na kolejne dni, więc backlog na koniec pokazuje, czy flota nadąża.
 
 ---
 
@@ -381,40 +395,38 @@ Alternatywa dla heurystyki zachłannej: ten sam problem (usterki, okna, statki) 
 
 ### 7.1 Heurystyka zachłanna (`planner/plan.py`)
 
-Domyślne planowanie (obie zakładki) odbywa się metodą zachłanną (greedy heuristic):
+1. Usterki są sortowane według priorytetu (1 → 3), a potem godziny zgłoszenia.
+2. Dla każdej usterki program przegląda sprzyjające okna od najwcześniejszego.
+3. W oknie dla każdego statku szuka pierwszej godziny, od której zmieści się cała operacja, statek jest wolny i załoga nie przekroczy limitów.
+4. W pierwszym oknie, w którym któryś statek zdąży, wybiera ten, który skończy najwcześniej.
+5. Usterka bez takiego okna zostaje niezaplanowana.
 
-1. **Sortowanie usterek** według priorytetu (1 → 3), a następnie czasu zgłoszenia.
-2. Dla każdej usterki – iteracja po oknach pogodowych (od najwcześniejszego).
-3. Dla każdego okna – iteracja po statkach.
-4. Sprawdzenie **warunków feasibility**:
-   - Okno spełnia progi Hs i wiatru
-   - Operacja (tranzyt + naprawa + powrót) mieści się w oknie
-   - Statek jest wolny (żaden jego slot nie jest zajęty)
-5. Jeśli wszystkie warunki spełnione → przydziel statek i zajmij sloty.
-6. Usterki bez możliwości przydziału → oznaczone jako niezaplanowane.
-
-**Koszt operacji** = `ceil(czas_operacji / godziny_dnia_pracy) × koszt_dobowy_statku`
+Po ułożeniu planu koszt to suma stawek dobowych za dni pracy statków. Heurystyka jest bardzo szybka, ale nie patrzy na koszt i nie gwarantuje najlepszego wyniku.
 
 ### 7.2 Solver optymalny (`planner/optimizer.py`)
 
-Używany po kliknięciu **„Porównaj z rozwiązaniem optymalnym”** w zakładce jednorazowej:
+1. Tworzy wszystkie wykonalne operacje (usterka, okno, statek, godzina startu co 2 h) i dodaje operacje z planu heurystyki.
+2. Każda operacja to zmienna 0/1, a każdy dzień pracy statku to osobna zmienna z jego stawką.
+3. Ograniczenia: statek nie robi dwóch rzeczy naraz, załogi mieszczą się w limitach z rozdziału 6, usterka dostaje najwyżej jeden przydział.
+4. Cel: najpierw jak najwięcej napraw ważonych pilnością (priorytet 1 = 3, 2 = 2, 3 = 1), dopiero potem jak najmniejsza suma kosztu statków i wartości utraconej energii.
+5. Limit to 8 s obliczeń CBC i 40 usterek. Duży model (ponad 4000 operacji) solver poprawia częściami, zaczynając od planu heurystyki. Jeśli nie znajdzie nic lepszego, oddaje plan heurystyki.
 
-1. Zbudowanie zbioru wszystkich wykonalnych trójek (usterka, okno, statek) – ta sama arytmetyka tranzytu/kosztu co w heurystyce, ale bez zatrzymania na pierwszym dopasowaniu.
-2. Sformułowanie zadania MIP: zmienne binarne wyboru każdej trójki, ograniczenia braku nakładania się slotów statku oraz przydziału co najwyżej jednej trójki na usterkę.
-3. Minimalizacja funkcji celu: koszt operacji + kara za niezaplanowane usterki ważona priorytetem (priorytet 1 = waga 3, priorytet 2 = waga 2, priorytet 3 = waga 1).
-4. Rozwiązanie solverem CBC z limitem czasu 8 s i limitem liczby usterek 40 (patrz [Porównanie z rozwiązaniem optymalnym](#porównanie-z-rozwiązaniem-optymalnym)).
+### 7.3 Symulacja wielodniowa (`planner/simulate.py`)
 
-### 7.3 Symulacja wielodniowa – rolling horizon (`planner/simulate.py`)
+1. Program przechodzi dzień po dniu i dodaje do backlogu usterki zgłoszone tego dnia.
+2. Planuje backlog heurystyką od bieżącej godziny, z zajętością statków przenoszoną między dniami.
+3. Zatwierdza naprawy zaczynające się dziś; późniejsze wracają do backlogu i mogą być przeplanowane.
+4. Zapisuje dla dnia: nowe i rozwiązane usterki, backlog, koszt dnia i koszt narastająco.
 
-Używana w zakładce **Symulacja wielodniowa**:
+Solver nie jest tu używany, bo liczenie go każdego dnia trwałoby zbyt długo.
 
-1. Symulacja przechodzi dzień po dniu (0…liczba dni − 1).
-2. Każdego dnia do backlogu dodawane są usterki zgłoszone w tym dniu (`reported_h` w przedziale doby).
-3. Backlog jest przeliczany heurystyką zachłanną (7.1) na oknach pogodowych liczonych od bieżącego momentu, z zajętością statków przenoszoną między dniami.
-4. Naprawy zaplanowane na dziś są „zatwierdzane" (committed); te zaplanowane na przyszłość wracają do backlogu i mogą zostać przeplanowane innego dnia/statkiem.
-5. Po każdym dniu zapisywany jest snapshot: nowe usterki, rozwiązane dziś, backlog po dniu, koszt dnia i skumulowany.
+### 7.4 Uproszczenia modelu
 
-Symulacja wielodniowa celowo używa wyłącznie heurystyki (nigdy solvera MIP) – przeliczanie ILP co dzień symulacji byłoby zbyt wolne dla płynnego demo.
+- Nie ma nadgodzin, urlopów ani różnicy między dniem a nocą.
+- Przy dwóch zespołach pilnowana jest tylko suma 96 h w tygodniu, bez przydziału pracy do zespołów.
+- Cena energii jest stała przez cały horyzont.
+- Przy pogodzie losowej wiatr poza oknami jest zmyślony (8–22 m/s), więc utracona energia z tych godzin jest umowna.
+- Strata dla niezaplanowanych usterek kończy się na końcu horyzontu, więc jest zaniżona.
 
 ---
 
@@ -422,136 +434,127 @@ Symulacja wielodniowa celowo używa wyłącznie heurystyki (nigdy solvera MIP) �
 
 ```text
 OffShore/
-├── streamlit_app.py        # Główna aplikacja – punkt wejścia
-├── requirements.txt        # Zależności runtime
-├── requirements-dev.txt    # Dodatkowe zależności do testów (pytest, hypothesis)
-├── INSTRUKCJA.md           # Ten plik
-├── README.md               # Skrócona instrukcja startowa
-├── launcher.py             # Uruchamiacz dla wersji .exe (PyInstaller)
-├── OffShoreMentor.spec     # Konfiguracja PyInstaller
+├── streamlit_app.py        # Punkt wejścia aplikacji
+├── instaluj.bat            # Instalator: pobiera ostatnie wydanie
+├── uruchom.bat             # Kontrola zależności i start
+├── przygotuj_ai.ps1        # Przygotowanie lokalnego mentora AI
+├── sprawdz_zaleznosci.py   # Kontrola pakietów, solvera i portu
+├── launcher.py             # Uruchamiacz dla wersji .exe
+├── requirements*.txt       # Zależności (aplikacja, testy, AI)
 │
 ├── planner/
-│   ├── __init__.py
-│   ├── plan.py             # Algorytm planowania (heurystyka) + generatory danych
-│   ├── optimizer.py        # Solver optymalny (PuLP/CBC) – porównanie z heurystyką
-│   └── simulate.py         # Symulacja wielodniowa (rolling horizon)
+│   ├── plan.py             # Heurystyka i generatory danych
+│   ├── optimizer.py        # Solver optymalny (PuLP/CBC)
+│   ├── simulate.py         # Symulacja wielodniowa
+│   ├── weather.py          # Pogoda rzeczywista i okna
+│   ├── mentor.py           # Zadania, eksperymenty, quiz
+│   ├── ai_mentor.py        # Mentor AI
+│   ├── formatting.py       # Polski zapis liczb
+│   └── mapview.py          # Kadrowanie mapy
 │
-├── modules/
-│   ├── __init__.py
-│   └── visual.py           # Silnik animacji statku (pydeck)
-│
-├── viz/
-│   ├── __init__.py
-│   └── gantt.py            # Pomocnicze funkcje wykresów Gantta
-│
-├── tests/
-│   ├── test_planner.py     # Testy jednostkowe algorytmu planowania
-│   ├── test_simulation.py  # Symulacje Monte Carlo + testy property-based (hypothesis)
-│   ├── test_optimizer.py   # Testy solvera optymalnego
-│   ├── test_simulate.py    # Testy symulacji wielodniowej
-│   ├── test_gantt.py       # Testy wykresu Gantta
-│   ├── test_visual.py      # Testy atlasu ikon / mapy
-│   ├── test_app_smoke.py   # Smoke test całej aplikacji Streamlit
-│   └── _helpers.py         # Wspólne asercje niezmienników harmonogramu
-│
-├── assets/
-│   ├── wind-turbine.png    # Ikona turbiny
-│   ├── port.png            # Ikona portu
-│   ├── statek.png          # Ikona statku
-│   └── icons.png           # Atlas ikon (generowany automatycznie)
-│
-├── logs/
-│   └── animation.log       # Logi aplikacji (rotating, maks. 3 × 2 MB)
-│
-└── packaging/
-    ├── build_exe.bat       # Skrypt budowania .exe (cmd)
-    ├── build_exe.ps1       # Skrypt budowania .exe (PowerShell)
-    ├── installer.iss       # Konfiguracja instalatora Inno Setup
-    └── README_BUILD.md     # Instrukcja budowania .exe i instalatora
+├── modules/visual.py       # Animacja statku i ikony
+├── viz/                    # Wykresy Gantta i pogody
+├── data/                   # Dane pogodowe 2023–2025
+├── tools/                  # Podręcznik, pobieranie pogody, porównanie modeli
+├── tests/                  # Testy pytest
+├── testy/                  # Testy w przeglądarce
+├── assets/                 # Ikony
+└── packaging/              # Budowanie .exe, instalatora i wydań
 ```
+
+Logi trafiają do `logs/`, a atlas ikon mapy do `static/`.
 
 ---
 
 ## 9. Testy
 
-Projekt ma zestaw testów `pytest`: testy jednostkowe algorytmu planowania, symulacje Monte Carlo, testy property-based (`hypothesis`), testy solvera optymalnego i symulacji wielodniowej oraz smoke test całej aplikacji Streamlit.
+Na Windows wystarczy `uruchom.bat test` (`ruff` i `pytest`). Ręcznie:
 
 ```powershell
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
 python -m pytest -q
 ```
 
 | Plik | Zakres |
 | --- | --- |
-| `test_planner.py` | Odległości, tranzyt, progi pogodowe, generatory danych, harmonogramowanie (`planner/plan.py`) |
-| `test_simulation.py` | Symulacje Monte Carlo (wiele skal/nasion/progów) + fuzzing `hypothesis` sprawdzający niezmienniki harmonogramu (brak nakładania się rejsów statku, spójność kosztów, zgodność z oknami pogodowymi) |
-| `test_optimizer.py` | Solver optymalny (`planner/optimizer.py`): przypadki z policzalnym optimum, brak kandydatów, przewaga nad heurystyką, niezmienniki |
-| `test_simulate.py` | Symulacja wielodniowa (`planner/simulate.py`): backlog, koszt skumulowany, brak nakładania się statków w całej symulacji, mała vs. duża flota |
-| `test_gantt.py` | Budowa wykresu Gantta (`viz/gantt.py`) |
-| `test_visual.py` | Atlas ikon i logika mapowania ikon (`modules/visual.py`) |
-| `test_app_smoke.py` | Uruchomienie całej aplikacji (`streamlit.testing.v1.AppTest`) przed i po kliknięciu „Start symulacji" |
-| `_helpers.py` | Wspólne asercje niezmienników harmonogramu, reużywane przez powyższe pliki |
+| `test_planner.py` | Algorytm planowania (`planner/plan.py`): odległości, tranzyt, progi pogodowe, limity pracy, harmonogramowanie |
+| `test_simulation.py` | Symulacje Monte Carlo i fuzzing `hypothesis` niezmienników harmonogramu |
+| `test_optimizer.py` | Solver optymalny (`planner/optimizer.py`) |
+| `test_simulate.py` | Symulacja wielodniowa (`planner/simulate.py`) |
+| `test_energy.py` | Moc turbin i utracona energia |
+| `test_weather.py` | Dane pogodowe i okna |
+| `test_mentor.py` | Zakładka „Mentor”: przyczyny, eksperymenty, zadania, quiz |
+| `test_ai_mentor.py` | Mentor AI (bez łączenia z siecią) |
+| `test_przygotuj_ai.py` | Wybór modelu w `przygotuj_ai.ps1` |
+| `test_sprawdz_zaleznosci.py` | Kontrola zależności dla `uruchom.bat` |
+| `test_instaluj.py` | `instaluj.bat` pobiera tylko wydania `vX.Y.Z` |
+| `test_version.py` | Zgodność numeru wersji |
+| `test_formatting.py` | Polski zapis liczb i nazwy kolumn |
+| `test_gantt.py` | Wykres Gantta |
+| `test_mapview.py` | Kadrowanie mapy |
+| `test_visual.py` | Atlas ikon i logika mapowania ikon |
+| `test_app_smoke.py` | Cała aplikacja w `streamlit.testing.v1.AppTest` |
+| `_helpers.py` | Wspólne asercje niezmienników harmonogramu |
+
+Testy w przeglądarce (dostępność, zrzuty, film) są w katalogu `testy/`.
 
 ---
 
 ## 10. Rozwiązywanie problemów
 
-### `ModuleNotFoundError: No module named 'streamlit'`
+### Instalator mówi, że na GitHubie nie ma jeszcze wydania
 
-Nie zainstalowano zależności lub nie aktywowano środowiska wirtualnego.
+`instaluj.bat` pobiera tylko wydania o numerze `vX.Y.Z`. Poproś autora o opublikowanie wydania.
+
+### Instalacja Pythona lub pakietów się nie udaje
+
+Sprawdź internet. Potrzebny jest 64-bitowy Python 3.11–3.14 (zalecany 3.12); nowsze i 32-bitowe nie mają gotowych pakietów.
+
+### `ModuleNotFoundError: No module named …`
+
+Uruchom program przez `uruchom.bat`, który doinstaluje braki. Ręcznie:
 
 ```powershell
 .venv\Scripts\activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-### Mapa nie wyświetla się / jest biała
+### Przeglądarka pokazuje inną aplikację
 
-Pydeck wymaga połączenia internetowego do pobrania kafelków tła mapy. Sprawdź połączenie i odśwież stronę (F5).
+Port 8501 może zajmować inny program. `uruchom.bat` wybiera wtedy następny wolny port i wypisuje adres w oknie konsoli.
 
-### Punkty turbiny niewidoczne na mapie
+### Mapa ma szare lub białe tło
 
-Zdarza się przy pierwszym uruchomieniu gdy atlas ikon jest generowany. Odśwież stronę po zakończeniu symulacji. `Pillow` jest już w `requirements.txt`, więc jeśli problem utrzymuje się, sprawdź czy jest zainstalowany:
+Tło mapy wymaga internetu. Sprawdź połączenie i odśwież stronę (F5).
 
-```powershell
-pip install -r requirements.txt
-```
+### Ikony na mapie są niewidoczne
 
-Aplikacja działa też bez Pillow (fallback na prostsze kształty ikon), więc mapa nie powinna być pusta nawet bez tej biblioteki.
+Przy pierwszym uruchomieniu atlas ikon dopiero powstaje. Odśwież stronę po zakończeniu symulacji.
 
-### Animacja się nie uruchamia
+### Wykres Gantta jest pusty
 
-Kliknij **Start symulacji** i poczekaj aż wyniki się załadują, a dopiero potem kliknij **▶️ Start animacji**.
+Progi są za ostre dla wybranej pogody. Zwiększ je, wybierz inny miesiąc albo zmniejsz liczbę usterek.
 
-### Błąd przy uruchomieniu z PyInstaller (wersja .exe)
+### Przycisk porównania z solverem jest nieaktywny
 
-Upewnij się, że uruchamiasz `OffShoreMentor.exe` z katalogu `dist/OffShoreMentor/` (nie przenosisz samego pliku .exe bez pozostałych plików).
+Zmniejsz **Liczbę usterek** do 40 lub mniej i kliknij **Start symulacji**.
 
-### Wykres Gantta pusty – „Brak zaplanowanych napraw"
+### Porównanie trwa długo albo kończy się statusem „limit czasu”
 
-Progi pogodowe są za restrykcyjne. Spróbuj:
+To nie błąd. Na słabszym komputerze budowa modelu i obliczenia mogą potrwać kilkanaście sekund lub dłużej, a wynik to wtedy najlepszy znaleziony plan.
 
-- Zwiększyć **Próg Hs** (np. do 2,5 m)
-- Zwiększyć **Próg wiatru** (np. do 18 m/s)
-- Zmniejszyć **Liczbę usterek**
+### Mentor AI jest niedostępny
 
-### Przycisk „Porównaj z rozwiązaniem optymalnym” jest nieaktywny
+Uruchom `uruchom.bat ai`. Potrzeba co najmniej 8 GB RAM i kilku GB wolnego miejsca.
 
-Liczba usterek przekracza limit solvera (40). Zmniejsz **Liczbę usterek** w panelu parametrów, uruchom symulację ponownie i spróbuj jeszcze raz.
+### Wersja `.exe` się nie uruchamia
 
-### Błąd `ModuleNotFoundError: No module named 'pulp'` lub problem z solverem CBC
-
-Doinstaluj zależności (`pulp` jest już w `requirements.txt`):
-
-```powershell
-pip install -r requirements.txt
-```
-
-Jeśli solver zwraca status „⏱️ najlepsze znalezione (limit czasu)” zamiast „✅ optimum dowiedzione”, to nie błąd – oznacza, że nie zmieścił się w limicie 8 s i zwrócił najlepsze dotąd znalezione rozwiązanie.
+Uruchamiaj `OffShoreMentor.exe` z katalogu `dist/OffShoreMentor/`, razem z pozostałymi plikami.
 
 ### Logi diagnostyczne
 
-Szczegółowe logi aplikacji zapisywane są w pliku `logs/animation.log`. Przy problemach z mapą lub animacją zajrzyj tam po informacje diagnostyczne.
+Aplikacja zapisuje logi w `logs/animation.log`, a wersja `.exe` także w `logs/launcher.log`.
 
 ---
 
