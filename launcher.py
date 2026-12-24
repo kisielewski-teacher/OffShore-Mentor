@@ -66,8 +66,15 @@ def main() -> None:
 
     logger.info("Starting OffShore Mentor, app_path=%s", app_path)
 
-    # Prepare argv for Streamlit CLI
-    sys.argv = ["streamlit", "run", app_path, "--server.headless", "true"]
+    # W paczce Streamlit sam włącza tryb deweloperski (nie znajduje się w
+    # site-packages) i nie otwiera przeglądarki; bez konsoli nie może też o nic pytać.
+    sys.argv = [
+        "streamlit", "run", app_path,
+        "--global.developmentMode", "false",
+        "--server.headless", "false",
+        "--server.showEmailPrompt", "false",
+        "--client.toolbarMode", "viewer",
+    ]
 
     try:
         # Import Streamlit CLI and run
@@ -77,21 +84,16 @@ def main() -> None:
     except SystemExit:
         raise
     except Exception:
-        logger.exception("Primary Streamlit CLI launch failed, trying subprocess fallback")
-        try:
-            # As a last resort, attempt to run via subprocess
-            import subprocess
-
-            subprocess.check_call([sys.executable, "-m", "streamlit", "run", app_path])
-        except Exception:
-            logger.exception("Failed to launch Streamlit app")
-            _show_error_dialog(
-                "OffShore Mentor - blad uruchomienia",
-                "Nie udalo sie uruchomic aplikacji.\n\n"
-                "Szczegoly zapisano w pliku logs\\launcher.log obok programu.\n\n"
-                + traceback.format_exc(),
-            )
-            sys.exit(1)
+        # Bez ponownej próby przez subprocess: w paczce sys.executable to ten sam
+        # .exe, więc uruchamiałby sam siebie bez końca.
+        logger.exception("Failed to launch Streamlit app")
+        _show_error_dialog(
+            "OffShore Mentor - blad uruchomienia",
+            "Nie udalo sie uruchomic aplikacji.\n\n"
+            "Szczegoly zapisano w pliku logs\\launcher.log obok programu.\n\n"
+            + traceback.format_exc(),
+        )
+        sys.exit(1)
 
 
 if __name__ == "__main__":

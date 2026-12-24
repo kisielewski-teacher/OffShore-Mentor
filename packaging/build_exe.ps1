@@ -26,6 +26,8 @@ $pyinstallerArgs = @(
     "--noconfirm",
     "--clean",
     "--add-data", "assets;assets",
+    "--add-data", "data;data",
+    "--add-data", ".streamlit/config.toml;.streamlit",
     "--add-data", "streamlit_app.py;.",
     "--add-data", "modules;modules",
     "--add-data", "planner;planner",
@@ -35,9 +37,19 @@ $pyinstallerArgs = @(
     "--add-data", "THIRD_PARTY_LICENSES.md;.",
     "--icon", "assets\icon.ico",
     "--version-file", "packaging\version_info.txt",
-    "--hidden-import", "PIL",
-    "--hidden-import", "pydeck",
-    "--hidden-import", "streamlit.web.server"
+    # streamlit_app.py is bundled as a plain file, so PyInstaller does not see
+    # its imports: name the libraries and follow the local modules.
+    "--paths", ".",
+    "--collect-submodules", "planner",
+    "--collect-submodules", "modules",
+    "--collect-submodules", "viz",
+    "--collect-all", "streamlit",
+    "--collect-all", "altair",
+    "--collect-all", "pydeck",
+    "--collect-all", "pulp",
+    "--copy-metadata", "streamlit",
+    "--hidden-import", "pandas",
+    "--hidden-import", "PIL"
 )
 
 if ($OneFile) {
@@ -59,8 +71,14 @@ $pyinstallerArgs += @(
     $EntryScript
 )
 
+# --collect-submodules imports the packages in a separate process that does not
+# see the project folder; without this it silently collects nothing.
+$oldPythonPath = $env:PYTHONPATH
+$env:PYTHONPATH = (Get-Location).Path
+
 Write-Host "Running pyinstaller with args: $pyinstallerArgs"
 pyinstaller @pyinstallerArgs
+$env:PYTHONPATH = $oldPythonPath
 
 Write-Host "Build finished. See the $DistDir folder for output."
 

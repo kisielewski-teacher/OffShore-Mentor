@@ -18,6 +18,9 @@ Numer wersji w tym pliku musi być zsynchronizowany z:
 
 ## [Unreleased]
 
+- Poprawka: `.exe` zbudowany przez `packaging\build_exe.ps1` uruchamia się (brakowało danych pogodowych, plików i metadanych Streamlit, solvera i części bibliotek) i sam otwiera przeglądarkę.
+- Poprawka: nieudany start `.exe` pokazuje jeden komunikat, zamiast uruchamiać w kółko kolejne kopie programu.
+
 ## [1.1.0] — 2026-12-24
 
 - `instaluj.bat` pobiera ostatnie wydanie (tag `vX.Y.Z`), a nie gałąź `master`.

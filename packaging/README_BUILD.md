@@ -48,7 +48,8 @@ of the console setting.
 
 Notes:
 
-- The build script adds `assets`, `modules`, `planner`, `viz`, `LICENSE.txt` and `THIRD_PARTY_LICENSES.md` into the bundle. Adjust `--add-data` flags in `packaging\build_exe.ps1` as necessary.
+- The build script adds `assets`, `data`, `.streamlit/config.toml`, `modules`, `planner`, `viz` and the license files, and collects `streamlit`, `altair`, `pydeck` and `pulp`. `streamlit_app.py` is bundled as a plain file, so a library imported only there must be named in `packaging\build_exe.ps1`.
+- After every build, start the exe and click through the simulation, the solver and the map: a build can finish without errors and still not start.
 - Streamlit apps often work better packaged as a folder (`--onedir`) rather than `--onefile` due to static assets and web server behaviour.
 
 1) Create an installer with Inno Setup
