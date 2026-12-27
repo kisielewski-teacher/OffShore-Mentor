@@ -4,13 +4,13 @@ Ten plik śledzi zadania związane z czyszczeniem projektu, weryfikacją licencj
 i przygotowaniem programu do sprzedaży. Ukończone punkty są usuwane z listy;
 nowe wynikłe potrzeby są dopisywane.
 
-Ostatnia aktualizacja: 2026-12-27 (przypięte numpy)
+Ostatnia aktualizacja: 2026-12-27 (wdrożenie online)
 
 ## Do zrobienia — konkurs HH (zakres prac i podział: Wodziński = interfejs i wdrożenie, Duras = logika i dane, Piekarski = edukacja i opis)
 
 - [ ] Realne dane pogodowe (zrobione: lata 2023–2025, wiatr 100 m do produkcji, wykres okien, źródło w aplikacji): na konkurs zostaje darmowe API (decyzja z 2026-12-23); **licencja przed sprzedażą** — darmowe API Open-Meteo jest niekomercyjne, więc przy sprzedaży pobrać dane z ERA5 (Copernicus, wymaga konta) albo wykupić plan komercyjny.
-- [ ] **Wdrożenie online — potrzebne do zgłoszenia** (termin 31.01.2027): regulamin (pkt 19) chce strony pod publicznym adresem albo kodu, który da się uruchomić bez dodatkowej konfiguracji (instalacja do 10 minut razem z pobieraniem): na `share.streamlit.io` zalogować się kontem GitHub z dostępem do repozytorium, wybrać `kisielewski-teacher/OffShore-Mentor`, gałąź `master`, plik `streamlit_app.py`, a w ustawieniach zaawansowanych Python 3.12. Po wdrożeniu przejść wszystkie zakładki (solver na słabym serwerze może dać gorszy wynik) i otworzyć stronę przed samym pokazem, bo uśpiona budzi się z opóźnieniem. Pakiety dla Linuksa sprawdzone (2026-12-23), samej aplikacji na Linuksie nie uruchamiano. Mentor AI online nie działa (brak Ollamy).
-- [ ] **Zgłoszenie do Hack Heroes** (`https://hackheroes.pl/index.php/regulamin/`): zespół zgłoszony; (1) do 31.01.2027, godz. 23:59, wysłać link do repozytorium, opis i działającą aplikację; (2) porównać `OPIS_PROJEKTU.docx` z polami formularza opisu i dopisać imiona zespołu; (3) jeśli ktoś odda instalację zamiast strony: domyślne pobieranie modelu AI (kilka GB) nie mieści się w 10 minutach, więc w instrukcji dla komisji podać `uruchom.bat bezai`.
+- [ ] Strona `https://offshore-mentor.streamlit.app` działa (sprawdzona 2026-12-27: trzy zakładki, solver, pogoda rzeczywista, 320–1440 px). Zostało: sprawdzić na prawdziwych telefonach i w Safari, otworzyć ją przed pokazem i przed wysłaniem zgłoszenia (uśpiona budzi się z opóźnieniem). Mentor AI online nie działa (brak Ollamy).
+- [ ] **Zgłoszenie do Hack Heroes** (`https://hackheroes.pl/index.php/regulamin/`): zespół zgłoszony; (1) do 31.01.2027, godz. 23:59, wysłać link do repozytorium, opis i działającą aplikację (`https://offshore-mentor.streamlit.app`); (2) porównać `OPIS_PROJEKTU.docx` z polami formularza opisu i dopisać imiona zespołu; (3) jeśli ktoś odda instalację zamiast strony: domyślne pobieranie modelu AI (kilka GB) nie mieści się w 10 minutach, więc w instrukcji dla komisji podać `uruchom.bat bezai`.
 - [ ] Zdecydować, co z kierunkiem sprzedażowym: obecne zadania dotyczą licencji i `.exe`. Po konkursie wrócić do nich albo je odłożyć.
 
 ## Do zrobienia — prawne / licencyjne

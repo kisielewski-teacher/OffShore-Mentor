@@ -2,6 +2,9 @@
 
 Interaktywny symulator logistyki serwisowania morskich farm wiatrowych offshore
 
+**Wypróbuj w przeglądarce, bez instalacji: <https://offshore-mentor.streamlit.app>**
+(mentor AI działa tylko w wersji na komputerze; uśpiona strona potrzebuje chwili na uruchomienie).
+
 Aplikacja odwzorowuje realne wyzwania operacyjne: planowanie napraw turbin z uwzględnieniem prognoz pogody, dostępności statków serwisowych (CTV), czasu tranzytu i kosztów operacji. Kontekst – polska energetyka wiatrowa na Bałtyku (cel 18+ GW do 2040 r.).
 
 ---
