@@ -52,3 +52,8 @@ def test_python_310_is_refused_because_streamlit_no_longer_installs_there():
     assert sz.MIN_PYTHON == (3, 11)
     bat = (sz.ROOT / "uruchom.bat").read_text(encoding="utf-8", errors="replace")
     assert "3.10" not in bat and "(3, 10)" not in bat
+
+
+def test_numpy_is_pinned_so_a_clean_install_gets_the_tested_version():
+    # numpy 2.5 z pandas 2.3.3 ostrzega, że porównanie timedelta stanie się błędem
+    assert dict(sz.wczytaj_wymagania())["numpy"] == "2.4.2"

@@ -4,7 +4,7 @@ Ten plik śledzi zadania związane z czyszczeniem projektu, weryfikacją licencj
 i przygotowaniem programu do sprzedaży. Ukończone punkty są usuwane z listy;
 nowe wynikłe potrzeby są dopisywane.
 
-Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, cena, solver)
+Ostatnia aktualizacja: 2026-12-27 (przypięte numpy)
 
 ## Do zrobienia — konkurs HH (zakres prac i podział: Wodziński = interfejs i wdrożenie, Duras = logika i dane, Piekarski = edukacja i opis)
 
@@ -27,7 +27,7 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 ## Do zrobienia — jakość / utrzymanie
 
 - [ ] `PuLP 4` psuje solver (brak `PULP_CBC_CMD`, aplikacja po cichu oddaje plan heurystyki): zostać przy 3.3.2, dopóki `planner/optimizer.py` nie zostanie przerobiony. Nowy `ruff 0.17` zgłasza też 280 uwag, więc aktualizować go osobno.
-- [ ] Ostrzeżenie w testach na czystej instalacji (numpy 2.5, `tests/test_weather.py:120`, jednostka „generic” w timedelta): `requirements.txt` nie przypina numpy, więc nowa wersja może to kiedyś zamienić w błąd; przypiąć numpy albo poprawić po aktualizacji pandas.
+- [ ] Przypięte `numpy==2.4.2` podnieść razem z `pandas`: numpy 2.5 z pandas 2.3.3 ostrzega, że porównanie timedelta stanie się błędem.
 
 ## Do zrobienia — materiały sprzedażowe
 
@@ -37,7 +37,7 @@ Ostatnia aktualizacja: 2026-12-22 (model utraconej energii: moc turbin, wiatr, c
 
 - [ ] Publiczne repozytorium, gałąź `main` (stara, z lutego 2026): leży w niej `OffShore.7z` (6 części, 135 MB) z kopią całego katalogu, w tym `.venv`, logami i ścieżkami z nazwą konta Windows. Skan historii (2026-12-23) nie znalazł tokenów, haseł ani kluczy. Usunąć gałąź po decyzji; domyślna jest `master`, więc nic z niej nie korzysta.
 - [ ] Wydanie `v1.1.0` z nowym `instaluj.bat` jest opublikowane (2026-12-24). Uczniom ze starą kopią instalatora (pobiera `master`) rozesłać nową i sprawdzić instalację od zera na czystym komputerze.
-- [ ] Przetestować `uruchom.bat` na komputerach uczniów z różnymi wersjami Pythona (3.11–3.14, 32-bit, Microsoft Store); gdy `requirements.txt` zostanie zaktualizowany, sprawdzić, czy nowe wersje mają gotowe pakiety (wheels) dla wszystkich obsługiwanych wersji Pythona.
+- [ ] Przetestować `uruchom.bat` na komputerach uczniów z różnymi wersjami Pythona (3.11–3.14, Microsoft Store; sam 32-bitowy jest odrzucany z komunikatem, bo nie ma dla niego `pyarrow`); gdy `requirements.txt` zostanie zaktualizowany, sprawdzić, czy nowe wersje mają gotowe pakiety (wheels) dla wszystkich obsługiwanych wersji Pythona.
 - [ ] Zbudować instalator (`packaging/installer.iss`, potrzebny Inno Setup), zainstalować w `Program Files` i sprawdzić na koncie bez praw administratora. Sam `.exe` przeszedł próbę z folderu tylko do odczytu (2026-12-24).
 - [ ] `.exe` działa bez okna, więc po zamknięciu przeglądarki zostaje w tle i da się go zamknąć tylko w Menedżerze zadań. Dodać ikonę w zasobniku, przycisk „Zakończ” albo zostawić konsolę.
 - [ ] Sprawdzić `.exe` na czystym komputerze bez Pythona (dotąd zbudowany i przeklikany tylko na komputerze autora, 2026-12-24); w wydaniu dla klientów wyłączyć też dymek Streamlit „Help agents write better apps”, jeśli się tam pojawia.

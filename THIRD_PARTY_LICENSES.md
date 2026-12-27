@@ -13,6 +13,7 @@ realizuje).
 | --- | --- | --- | --- |
 | [Streamlit](https://streamlit.io) | 1.69.0 | Apache-2.0 | Permisywna, wymaga zachowania noty copyright; brak wymogu ujawnienia kodu własnego |
 | [pandas](https://pandas.pydata.org) | 2.3.3 | BSD-3-Clause | Permisywna |
+| [NumPy](https://numpy.org) | 2.4.2 | BSD-3-Clause (oraz 0BSD, MIT, Zlib, CC0-1.0 dla dołączonych części) | Permisywna |
 | [Vega-Altair](https://altair-viz.github.io) | 6.4.0 | BSD-3-Clause | Permisywna |
 | [pydeck](https://github.com/visgl/deck.gl) | 0.9.4 | Apache-2.0 | Permisywna |
 | [Pillow](https://python-pillow.github.io) | 13.0.0 | MIT-CMU (HPND-style) | Permisywna, wywodzi się z libImaging/PIL |
@@ -24,9 +25,9 @@ realizuje).
 | Biblioteka | Wersja | Licencja | Uwagi |
 | --- | --- | --- | --- |
 | [ruff](https://docs.astral.sh/ruff) | 0.15.0 | MIT | Tylko lint/format podczas developmentu |
-| [pytest](https://pytest.org) | 9.1.1 | MIT | Tylko testy |
+| [pytest](https://pytest.org) | 9.2.0 | MIT | Tylko testy |
 | [pytest-xdist](https://github.com/pytest-dev/pytest-xdist) | 3.9.0 | MIT | Tylko testy (równoległe uruchamianie; zależność execnet, MIT) |
-| [hypothesis](https://hypothesis.works) | 6.168.0 | MPL-2.0 | Tylko testy property-based. MPL-2.0 jest copyleftem plikowym — dotyczyłby tylko modyfikacji plików samej biblioteki hypothesis, których projekt nie modyfikuje. Ponieważ narzędzie to nie trafia do dystrybuowanego produktu, nie nakłada żadnych zobowiązań na kod aplikacji |
+| [hypothesis](https://hypothesis.works) | 6.177.3 | MPL-2.0 | Tylko testy property-based. MPL-2.0 jest copyleftem plikowym — dotyczyłby tylko modyfikacji plików samej biblioteki hypothesis, których projekt nie modyfikuje. Ponieważ narzędzie to nie trafia do dystrybuowanego produktu, nie nakłada żadnych zobowiązań na kod aplikacji |
 
 ## Pakiet opcjonalny (Mentor AI)
 
